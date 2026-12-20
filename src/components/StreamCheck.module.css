@@ -1,0 +1,26 @@
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--fg-secondary);
+  font-size: 13px;
+}
+.preview, .metrics > div {
+  background: var(--glass-surface-strong);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--glass-edge), var(--depth-1);
+  padding: 12px;
+}
+.preview {
+  min-height: 74px;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.metrics strong { display: block; margin-top: 4px; font-size: 17px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.error { color: var(--ant-color-error, #df5757); overflow-wrap: anywhere; }

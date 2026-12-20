@@ -1,0 +1,194 @@
+/* ============================================================
+   自定义声明内容弹窗：只有一个输入框，风格与工作台其它弹窗一致
+   ============================================================ */
+
+.modal :global(.ant-modal-content) {
+  border-radius: var(--r-2xl) !important;
+  overflow: hidden;
+  padding: 0 !important;
+  background: var(--surface-modal) !important;
+  backdrop-filter: var(--blur-thick);
+  -webkit-backdrop-filter: var(--blur-thick);
+  border: 1px solid var(--line) !important;
+  box-shadow: 0 32px 80px var(--shadow-color-strong) !important;
+}
+.modal :global(.ant-modal-header) { display: none !important; }
+.modal :global(.ant-modal-body) { padding: 0 !important; }
+.modal :global(.ant-modal-close) {
+  top: 16px !important;
+  right: 16px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: var(--r-sm) !important;
+  background: transparent !important;
+  border: none !important;
+  color: var(--fg-tertiary) !important;
+}
+.modal :global(.ant-modal-close):hover { background: var(--fill-secondary) !important; color: var(--fg) !important; }
+
+.head {
+  display: flex; align-items: center; gap: 12px;
+  /* 右侧留出关闭按钮位置，避免「当前：默认」标签被遮挡 */
+  padding: 20px 56px 16px 24px;
+  background: var(--accent-tint);
+  border-bottom: 1px solid var(--line-subtle);
+}
+.headIcon {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; flex-shrink: 0;
+  border-radius: var(--r-md);
+  background: var(--accent-tint-strong);
+  color: var(--accent); font-size: 16px;
+}
+.headText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.headTitle { font-size: 17px; font-weight: var(--fw-semibold); letter-spacing: -0.02em; color: var(--fg); }
+.headSub { font-size: 12px; line-height: 1.6; color: var(--fg-tertiary); }
+.modeTag {
+  margin-left: auto; flex-shrink: 0;
+  display: inline-flex; align-items: center;
+  height: 22px; padding: 0 10px;
+  border-radius: var(--r-full);
+  background: var(--fill-secondary);
+  color: var(--fg-tertiary);
+  font-size: 11px; font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+.modeTagCustom { background: var(--accent-tint-strong); color: var(--accent); }
+
+.body { padding: 18px 24px 6px; display: flex; flex-direction: column; gap: 10px; }
+.textarea :global(textarea) {
+  background: var(--surface-inset) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-lg) !important;
+  color: var(--fg) !important;
+  font-size: 13px !important;
+  line-height: 1.8 !important;
+  padding: 14px 16px !important;
+  box-shadow: none !important;
+  resize: none;
+}
+.textarea :global(textarea):hover { border-color: var(--line) !important; }
+.textarea :global(textarea):focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-tint) !important;
+}
+.textarea :global(textarea)::placeholder { color: var(--fg-quaternary) !important; }
+
+.metaRow { display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+.count { font-size: 11.5px; color: var(--fg-tertiary); white-space: nowrap; }
+.tip { font-size: 11.5px; color: var(--fg-quaternary); line-height: 1.6; }
+
+.foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--line-subtle);
+  margin-top: 12px;
+}
+.spacer { flex: 1; }
+.ghostBtn {
+  border-radius: var(--r-full) !important;
+  background: var(--fill-secondary) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-secondary) !important;
+  box-shadow: none !important;
+}
+.ghostBtn:not(:disabled):hover { border-color: var(--accent-line) !important; color: var(--fg) !important; }
+.primaryBtn {
+  border-radius: var(--r-full) !important;
+  font-weight: var(--fw-medium) !important;
+}
+
+:root[data-theme='light'] .head { background: var(--surface-2) !important; border-bottom-color: var(--line) !important; }
+:root[data-theme='light'] .ghostBtn { background: var(--bg-elevated) !important; }
+
+/* 玻璃化（工作台弹窗统一） */
+.modal :global(.ant-modal-content) {
+  background: var(--glass-surface);
+  backdrop-filter: blur(34px) saturate(170%);
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.head {
+  background: var(--glass-surface);
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.foot {
+  border-top: 1px solid var(--line) !important;
+  background: var(--fill-tertiary) !important;
+}
+:root[data-theme='light'] .modal :global(.ant-modal-content) {
+  background: var(--glass-surface) !important;
+  border-color: var(--line) !important;
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+:root[data-theme='light'] .head {
+  background: var(--glass-surface);
+  border-bottom-color: var(--line) !important;
+}
+:root[data-theme='light'] .foot { border-top-color: var(--line) !important; background: var(--glass-surface) !important; }
+
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.modal :global(.ant-modal-content) {
+  background: var(--glass-surface-strong) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-2xl) !important;
+  box-shadow:
+    var(--glass-edge-strong),
+    var(--glass-edge-bottom),
+    var(--glass-inner),
+    var(--depth-3) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.modal :global(.ant-modal-close) {
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-tertiary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+}
+.head {
+  background: var(--fill-tertiary) !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+.headIcon {
+  background: var(--action);
+  color: var(--action-ink);
+  box-shadow: var(--action-shadow);
+}
+.modeTag {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge);
+}
+.modeTagCustom { background: var(--action); border-color: var(--action-line); color: var(--action-ink); box-shadow: var(--action-shadow); }
+.textarea :global(textarea) {
+  background: var(--glass-panel) !important;
+  border-radius: var(--r-md) !important;
+  box-shadow: var(--depth-inset) !important;
+}
+.textarea :global(textarea):hover { border-color: var(--line-strong) !important; }
+.textarea :global(textarea):focus {
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--depth-inset), var(--ui-focus-ring) !important;
+}
+.foot { background: var(--fill-tertiary) !important; }
+.ghostBtn {
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-secondary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+}
+.ghostBtn:not(:disabled):hover {
+  border-color: var(--line-strong) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--glass-edge), var(--depth-2) !important;
+}
+:root[data-theme='dark'] .ghostBtn:not(:disabled) {
+  color: var(--fg) !important;
+  background: var(--silver-control) !important;
+  box-shadow: var(--silver-rim) !important;
+}

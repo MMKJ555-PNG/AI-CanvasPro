@@ -25,3 +25,11 @@ Thumbs.db
 .env.*.local
 
 .vercel
+
+# Local diagnostics and generated build logs
+.dbg/
+.workbuddy/
+.wrangler/
+scripts/_diag-out/
+tauri-build-log*.txt
+_p.log

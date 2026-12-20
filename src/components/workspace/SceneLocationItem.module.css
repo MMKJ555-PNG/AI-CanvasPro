@@ -3,23 +3,19 @@
    ======================================== */
 
 .sceneItem {
-  background: var(--panel-bg-gradient);
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   padding: 18px;
-  transition: all 0.3s ease;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
   contain: content;
-  box-shadow: 
-    0 4px 15px var(--shadow-light),
-    inset 0 1px 0 var(--glass-border);
+  box-shadow: none;
 }
 
 .sceneItem:hover {
-  border-color: #22c55e;
+  border-color: var(--success);
   box-shadow: 
-    0 6px 25px var(--shadow-base),
-    0 0 10px rgba(34, 197, 94, 0.1),
-    inset 0 1px 0 var(--glass-border);
+    var(--depth-2);
 }
 
 .sceneContent {
@@ -42,35 +38,33 @@
 
 .sceneTitle {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--body-color);
+  font-weight: var(--fw-medium);
+  color: var(--fg);
   text-shadow: 0 1px 3px var(--shadow-light);
 }
 
 .sceneCount {
   font-size: 12px;
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.15);
+  color: var(--success);
+  background: var(--success-tint);
   padding: 2px 8px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 
 .promptInput {
-  background: var(--input-bg) !important;
-  border: 1px solid var(--panel-border) !important;
-  border-radius: 10px !important;
-  color: var(--body-color) !important;
+  background: var(--surface-inset)!important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-md) !important;
+  color: var(--fg) !important;
   resize: none;
-  box-shadow: inset 0 2px 4px var(--shadow-light) !important;
-  transition: all 0.25s ease !important;
+  box-shadow: none!important;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease)!important;
 }
 
 .promptInput:focus {
-  border-color: #22c55e !important;
+  border-color: var(--success) !important;
   box-shadow: 
-    inset 0 2px 4px var(--shadow-light),
-    0 0 0 3px rgba(34, 197, 94, 0.2),
-    0 0 15px rgba(34, 197, 94, 0.1) !important;
+    var(--ui-focus-ring);
 }
 
 .sceneActions {
@@ -80,20 +74,18 @@
 
 /* 生成按钮 */
 .sceneActions :global(.ant-btn-primary) {
-  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%) !important;
+  background: var(--success) !important;
   border: none !important;
-  border-radius: 8px !important;
+  border-radius: var(--r-sm) !important;
   box-shadow: 
-    0 4px 12px rgba(34, 197, 94, 0.4),
-    inset 0 1px 0 var(--glass-border) !important;
-  color: #ffffff !important;
+    0 4px 12px var(--success) !important;
+  color: var(--fg) !important;
 }
 
 .sceneActions :global(.ant-btn-primary:hover) {
   transform: translateY(-1px) !important;
   box-shadow: 
-    0 6px 18px rgba(34, 197, 94, 0.5),
-    inset 0 1px 0 var(--glass-border) !important;
+    0 6px 18px var(--success) !important;
 }
 
 .sceneRight {
@@ -104,24 +96,23 @@
 .imagePreview {
   width: 200px;
   height: 120px;
-  background: var(--input-bg);
-  border: 1px solid var(--item-border-color);
-  border-radius: 10px;
+  background: var(--surface-inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
   position: relative;
-  transition: all 0.3s ease;
-  box-shadow: inset 0 2px 4px var(--shadow-light);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  box-shadow: none;
 }
 
 .imagePreview:hover {
-  border-color: #22c55e;
+  border-color: var(--success);
   box-shadow: 
-    inset 0 2px 4px var(--shadow-light),
-    0 0 15px rgba(34, 197, 94, 0.15);
+    var(--depth-1);
 }
 
 .imagePreview img {
@@ -143,7 +134,7 @@
   opacity: 0;
   transition: opacity 0.3s;
   font-size: 24px;
-  color: var(--body-color);
+  color: var(--fg);
 }
 
 .imagePreview:hover .previewOverlay {
@@ -155,23 +146,23 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: var(--placeholder-color);
+  color: var(--fg-quaternary);
   font-size: 12px;
 }
 
 .placeholder :global(.anticon) {
   font-size: 32px;
-  color: #22c55e;
+  color: var(--success);
   opacity: 0.5;
 }
 
 /* Spin 组件样式 */
 .imagePreview :global(.ant-spin) {
-  color: #22c55e;
+  color: var(--success);
 }
 
 .imagePreview :global(.ant-spin-text) {
-  color: var(--body-color);
+  color: var(--fg);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -181,3 +172,29 @@
   height: 100%;
   min-height: 80px;
 }
+
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.sceneItem {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.sceneItem:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.sceneTitle { text-shadow: none; color: var(--fg); }
+.promptInput {
+  background: var(--glass-panel) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--depth-inset) !important;
+}
+.promptInput:focus {
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--depth-inset), var(--ui-focus-ring) !important;
+}
+.sceneActions :global(.ant-btn-primary) {
+  border-radius: var(--r-full) !important;
+}
+.placeholder :global(.anticon) { color: var(--fg-tertiary); opacity: 0.6; }

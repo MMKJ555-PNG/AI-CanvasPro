@@ -1,19 +1,34 @@
 import * as React from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { Card, Button, Modal, Input, Empty, Spin, Row, Col, Popconfirm, Radio, Tag, Select } from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Modal, Input, Tooltip } from 'antd';
+import { Select } from '../components/common/GlassSelect';
+import { Button, LensTabs, GlassPane, ThinkingIndicator } from '../components/common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
-import { PlusOutlined, DeleteOutlined, EditOutlined, PlayCircleOutlined, RobotOutlined, BulbOutlined } from '@ant-design/icons';
+import {
+  PlusOutlined, EditOutlined, ArrowUpOutlined, VideoCameraOutlined, RobotOutlined, BulbOutlined, ThunderboltOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useRecoilState } from 'recoil';
 import { v4 as uuidv4 } from 'uuid';
 import { projectListState, currentProjectState } from '../store/projectStore';
-import { getAllProjects, saveProject, deleteProject as deleteProjectFromDB } from '../services/database';
+import { getAllProjects, getProject, saveProject, deleteProject as deleteProjectFromDB } from '../services/database';
 import { Project, Scene, ApiProvider, PromptTemplate } from '../types';
-import { aiService, ScriptMode } from '../services/aiService';
+import type { ScriptScene, ScriptMode } from '../services/aiService';
+import ScriptGenerationModal, { ContinuitySwitch, TemplateDetails, type ScriptRequest } from '../components/ScriptGenerationModal';
 import { loadApiProviders } from '../services/secureStorage';
 import { getAllPromptTemplates } from '../services/database';
 import ScriptEditorModal from '../components/ScriptEditorModal';
 import { normalizeImportedScenePrompt } from '../utils/scenePrompt';
+import {
+  DEFAULT_SCRIPT_QUICK_PROMPT, getScriptQuickPrompt, saveScriptQuickPrompt,
+  isCustomScriptQuickPrompt, insertQuickPrompt,
+} from '../utils/scriptQuickPrompt';
+import ScriptQuickPromptModal from '../components/ScriptQuickPromptModal';
+import { LibraryPage, EmptyPanel } from '../components/layout/LibraryPage';
+import { LibraryCard } from '../components/layout/LibraryCard';
+import dawn from '../assets/covers/dawn.svg';
+import moon from '../assets/covers/moon.svg';
+import ridges from '../assets/covers/ridges.svg';
 import styles from './ProjectList.module.css';
 
 const { TextArea } = Input;
@@ -39,27 +54,95 @@ const loadCreateDraft = () => ({
 
 const normalizeImportedScene = (scene: Scene): Scene => normalizeImportedScenePrompt(scene);
 
+const landscapes = [ridges, moon, dawn];
+
+function ProjectCover({ project }: { project: Project }) {
+  const [failedCover, setFailedCover] = useState<string>();
+  const [failedFrame, setFailedFrame] = useState<string>();
+  const cover = project.cover !== failedCover ? project.cover : undefined;
+  const frame = !cover && project.script.find(scene => scene.images?.keyFrame)?.images.keyFrame;
+  const seed = Array.from(project.id).reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const fallback = landscapes[seed % landscapes.length];
+
+  return (
+    <img className={styles.cover} alt="" loading="lazy" decoding="async" draggable={false}
+      src={cover || (frame && frame !== failedFrame ? frame : fallback)}
+      onError={() => {
+        if (cover) setFailedCover(cover);
+        else if (frame) setFailedFrame(frame);
+      }} />
+  );
+}
+
+const updatedDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' });
+
+function formatUpdateDate(value: Date) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? updatedDate.format(date) : '日期未知';
+}
+
+// Keep the card grid and its confirmation popovers stable while editing a draft.
+const ProjectGrid = React.memo(function ProjectGrid({ projects, handleOpenProject, openEditModal, handleDeleteProject }: {
+  projects: Project[];
+  handleOpenProject: (project: Project) => void;
+  openEditModal: (project: Project) => void;
+  handleDeleteProject: (id: string) => Promise<void>;
+}) {
+  return (
+    <div className={styles.projectGrid}>
+      {projects.map(project => (
+        <LibraryCard key={project.id} className={styles.projectCard} kind="project" name={project.name}
+          onOpen={() => handleOpenProject(project)} onEdit={() => openEditModal(project)}
+          onDelete={() => handleDeleteProject(project.id)}>
+          <ProjectCover project={project} />
+          <span className={styles.cardBody}>
+            <GlassPane frosted />
+            <span className={styles.cardText}>
+              <span className={styles.cardTitle} title={project.name}>{project.name}</span>
+              <span className={styles.cardMeta}>
+                <span><VideoCameraOutlined /> {project.script.length} 分镜</span>
+                <span>{formatUpdateDate(project.updatedAt)}</span>
+              </span>
+            </span>
+            <span className={styles.openHint} title="打开工作台" aria-hidden="true"><ArrowUpOutlined rotate={45} /></span>
+          </span>
+        </LibraryCard>
+      ))}
+    </div>
+  );
+});
+
 const ProjectList: React.FC = () => {
   const navigate = useNavigate();
   const [projects, setProjects] = useRecoilState(projectListState);
   const [currentProject, setCurrentProject] = useRecoilState(currentProjectState);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
-  const [newProjectName, setNewProjectName] = useState(() => loadCreateDraft().name);
-  const [novelContent, setNovelContent] = useState(() => loadCreateDraft().novel);
-  const [scriptMode, setScriptMode] = useState<ScriptMode>(() => loadCreateDraft().mode);
-  const [customRequirement, setCustomRequirement] = useState(() => loadCreateDraft().requirement);
-  const [generating, setGenerating] = useState(false);
+  const [initialDraft] = useState(loadCreateDraft);
+  const [newProjectName, setNewProjectName] = useState(initialDraft.name);
+  const [novelContent, setNovelContent] = useState(initialDraft.novel);
+  const [scriptMode, setScriptMode] = useState<ScriptMode>(initialDraft.mode);
+  const [customRequirement, setCustomRequirement] = useState(initialDraft.requirement);
+  // 快速提示词（自定义创作要求）：左键写入输入框，右键编辑并持久化
+  const [quickPrompt, setQuickPrompt] = useState<string>(() => getScriptQuickPrompt());
+  const [quickPromptCustom, setQuickPromptCustom] = useState<boolean>(() => isCustomScriptQuickPrompt());
+  const [quickEditOpen, setQuickEditOpen] = useState(false);
+  const [request, setRequest] = useState<ScriptRequest>();
+  const [continuity, setContinuity] = useState(true);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const [generatingModal, setGeneratingModal] = useState(false);
-  const [generatingLog, setGeneratingLog] = useState<string[]>([]);
-  const [streamContent, setStreamContent] = useState('');
   const [scriptEditorVisible, setScriptEditorVisible] = useState(false);
   const [scriptEditorProject, setScriptEditorProject] = useState<Project | null>(null);
+  // 常用原文（快速输入）
+  const [quickNovelOpen, setQuickNovelOpen] = useState(false);
+  const [quickNovelText, setQuickNovelText] = useState(() => {
+    try { return localStorage.getItem('quick_novel_text') || ''; } catch { return ''; }
+  });
+  const [quickNovelDraft, setQuickNovelDraft] = useState('');
 
   // 脚本模板
   const [scriptTemplates, setScriptTemplates] = useState<PromptTemplate[]>([]);
-  const [selectedScriptTemplateId, setSelectedScriptTemplateId] = useState<string | undefined>(() => loadCreateDraft().template);
+  const [scriptTemplatesLoaded, setScriptTemplatesLoaded] = useState(false);
+  const [selectedScriptTemplateId, setSelectedScriptTemplateId] = useState<string | undefined>(initialDraft.template);
   const selectedScriptTemplate = useMemo(
     () => scriptTemplates.find(t => t.id === selectedScriptTemplateId),
     [scriptTemplates, selectedScriptTemplateId],
@@ -69,12 +152,19 @@ const ProjectList: React.FC = () => {
     [projects],
   );
 
-  useEffect(() => { getAllPromptTemplates().then(d => setScriptTemplates(d.filter(t => t.type === 'script'))).catch(() => {}); }, []);
   useEffect(() => {
+    getAllPromptTemplates().then(d => {
+      setScriptTemplates(d.filter(t => t.type === 'script'));
+      setScriptTemplatesLoaded(true);
+    }).catch(() => setScriptTemplatesLoaded(true));
+  }, []);
+  useEffect(() => {
+    // 仅当模板列表真正加载完成后才校验清理，避免空列表阶段误清空记忆
+    if (!scriptTemplatesLoaded) return;
     if (selectedScriptTemplateId && !scriptTemplates.some(t => t.id === selectedScriptTemplateId)) {
       setSelectedScriptTemplateId(undefined);
     }
-  }, [scriptTemplates, selectedScriptTemplateId]);
+  }, [scriptTemplates, selectedScriptTemplateId, scriptTemplatesLoaded]);
   // 弹窗字段持久化
   const persistCreateDraftValue = (key: string, value?: string) => {
     if (editingProject) return;
@@ -110,8 +200,8 @@ const ProjectList: React.FC = () => {
   // 模型选择
   const [providers, setProviders] = useState<ApiProvider[]>([]);
   const [providersLoaded, setProvidersLoaded] = useState(false);
-  const [selectedProviderId, setSelectedProviderId] = useState<string | undefined>(() => loadCreateDraft().provider);
-  const [selectedModel, setSelectedModel] = useState<string | undefined>(() => loadCreateDraft().model);
+  const [selectedProviderId, setSelectedProviderId] = useState<string | undefined>(initialDraft.provider);
+  const [selectedModel, setSelectedModel] = useState<string | undefined>(initialDraft.model);
 
   useEffect(() => {
     (async () => {
@@ -199,69 +289,33 @@ const ProjectList: React.FC = () => {
       return;
     }
 
-    setGenerating(true);
-    setGeneratingModal(true);
-    const hasCustomReq = customRequirement.trim().length > 0;
-    setGeneratingLog([
-      '✅ 开始生成分镜脚本...',
-      `📝 脚本模式: ${scriptMode === 'dialogue' ? '纯对话剧本' : '解说对话模式'}`,
-      ...(hasCustomReq ? [`🎯 自定义要求: ${customRequirement.trim().slice(0, 50)}${customRequirement.trim().length > 50 ? '...' : ''}`] : []),
-      '⏳ 正在调用AI模型...'
-    ]);
+    setRequest({
+      title: newProjectName.trim(), source: novelContent.trim(), mode: scriptMode, continuity,
+      requirement: customRequirement.trim(), template: selectedScriptTemplate,
+      providerId: selectedProviderId, model: selectedModel,
+    });
+  };
 
-    try {
-      setGeneratingLog(prev => [...prev, '🤖 AI正在分析小说内容...']);
-      setStreamContent('');
-      const scriptScenes = await aiService.generateScript(
-        novelContent.trim(), scriptMode, customRequirement.trim() || undefined,
-        { model: selectedModel, providerId: selectedProviderId,
-          template: selectedScriptTemplate,
-          onChunk: (text) => setStreamContent(text) },
-      );
-      setGeneratingLog(prev => [...prev, `✅ AI分析完成，共生成 ${scriptScenes.length} 个分镜`]);
-      
-      const scenes: Scene[] = scriptScenes.map((s, index) => normalizeImportedScene({
-        id: uuidv4(),
-        order: s.order || index + 1,
-        description: s.sceneDescription,
-        prompt: s.sceneDescription || '',
-        generationMode: 'text-to-image' as const,
-        images: {},
-        videos: [],
-        status: 'pending' as const,
-        dialogue: s.dialogue,
-        character: s.character,
-        narration: s.narration,
-        actionDescription: s.actionDescription
-      }));
-
-      const newProject: Project = {
-        id: uuidv4(),
-        name: newProjectName.trim(),
-        script: scenes,
-        novelContent: novelContent.trim(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
-      setGeneratingLog(prev => [...prev, '💾 正在保存项目...']);
-      await saveProject(newProject);
-      setProjects([newProject, ...projects]);
-      setGeneratingLog(prev => [...prev, '✅ 项目保存成功！']);
-      
-      setTimeout(() => {
-        setGeneratingModal(false);
-        setModalVisible(false);
-        clearCreateDraft();
-        setCurrentProject(newProject);
-        navigate(`/workspace/${newProject.id}`);
-      }, 1500);
-    } catch (error) {
-      setGeneratingLog(prev => [...prev, `❌ 生成失败: ${error instanceof Error ? error.message : '请检查API配置'}`]);
-      console.error(error);
-    } finally {
-      setGenerating(false);
-    }
+  const saveGeneratedProject = async (result: ScriptScene[]) => {
+    if (!request) return;
+    const project: Project = {
+      id: uuidv4(), name: request.title, novelContent: request.source,
+      createdAt: new Date(), updatedAt: new Date(),
+      script: result.map(s => normalizeImportedScene({
+        id: uuidv4(), order: s.order, description: s.sceneDescription,
+        prompt: s.sceneDescription, generationMode: 'text-to-image',
+        images: {}, videos: [], status: 'pending',
+        dialogue: s.dialogue, character: s.character, narration: s.narration,
+        actionDescription: s.actionDescription,
+      })),
+    };
+    await saveProject(project);
+    setProjects(prev => [project, ...prev]);
+    setRequest(undefined);
+    setModalVisible(false);
+    clearCreateDraft();
+    setCurrentProject(project);
+    navigate(`/workspace/${project.id}`);
   };
 
   const handleUpdateProject = async () => {
@@ -270,13 +324,14 @@ const ProjectList: React.FC = () => {
       return;
     }
 
-    const updatedProject: Project = {
-      ...editingProject,
-      name: newProjectName.trim(),
-      updatedAt: new Date(),
-    };
-
     try {
+      // 关键：以数据库中的最新项目为基准，仅更新名称，避免冲刷工作台里的分镜 / 音色等改动
+      const latest = (await getProject(editingProject.id)) || editingProject;
+      const updatedProject: Project = {
+        ...latest,
+        name: newProjectName.trim(),
+        updatedAt: new Date(),
+      };
       await saveProject(updatedProject);
       setProjects(projects.map(p => p.id === updatedProject.id ? updatedProject : p));
       setEditingProject(null);
@@ -289,27 +344,28 @@ const ProjectList: React.FC = () => {
     }
   };
 
-  const handleDeleteProject = async (projectId: string) => {
+  const handleDeleteProject = useCallback(async (projectId: string) => {
     const wasCurrent = currentProject?.id === projectId;
     if (wasCurrent) setCurrentProject(null as any);
     try {
       await deleteProjectFromDB(projectId);
-      setProjects(projects.filter(p => p.id !== projectId));
+      setProjects(prev => prev.filter(p => p.id !== projectId));
       message.success('项目已删除');
     } catch (error) {
       if (wasCurrent) setCurrentProject(currentProject);
       message.error('删除项目失败');
       console.error(error);
     }
-  };
+  }, [currentProject, setCurrentProject, setProjects]);
 
-  const handleOpenProject = (project: Project) => {
+  const handleOpenProject = useCallback((project: Project) => {
     setCurrentProject(project);
     navigate(`/workspace/${project.id}`);
-  };
+  }, [navigate, setCurrentProject]);
 
-  const openEditModal = (project: Project, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const openEditModal = useCallback((project: Project) => {
+    setQuickPrompt(getScriptQuickPrompt());
+    setQuickPromptCustom(isCustomScriptQuickPrompt());
     // 如果项目已有脚本，打开脚本编辑弹窗
     if (project.script && project.script.length > 0) {
       setScriptEditorProject(project);
@@ -321,15 +377,16 @@ const ProjectList: React.FC = () => {
       setNovelContent(project.novelContent || '');
       setModalVisible(true);
     }
-  };
+  }, []);
 
-  // 处理脚本导入
-  const handleScriptImport = async (scenes: Scene[]) => {
+  // 处理脚本导入（同步修改项目名称）
+  const handleScriptImport = async (scenes: Scene[], newProjectName?: string) => {
     if (!scriptEditorProject) return;
     
     const updatedProject: Project = {
       ...scriptEditorProject,
       script: scenes.map(normalizeImportedScene),
+      ...(newProjectName && newProjectName.trim() ? { name: newProjectName.trim() } : {}),
       updatedAt: new Date(),
     };
     
@@ -338,181 +395,86 @@ const ProjectList: React.FC = () => {
       setProjects(projects.map(p => p.id === updatedProject.id ? updatedProject : p));
       setScriptEditorProject(null);
       setScriptEditorVisible(false);
+      message.success(newProjectName && newProjectName.trim() && newProjectName.trim() !== scriptEditorProject.name
+        ? `脚本已导入，项目已重命名为 ${newProjectName.trim()}`
+        : '脚本已导入到项目');
     } catch (error) {
       message.error('保存脚本失败');
       console.error(error);
     }
   };
 
-  const handleImportScript = async () => {
-    if (!editingProject) return;
-    if (!novelContent.trim()) {
-      message.warning('请先输入小说原文');
-      return;
-    }
-    if (!selectedScriptTemplate) {
-      message.warning('请先从提示词库选择有效的脚本模板，未选择时不允许开始生成');
-      return;
-    }
-
-    setGenerating(true);
-    setGeneratingModal(true);
-    const hasCustomReqForImport = customRequirement.trim().length > 0;
-    setGeneratingLog([
-      '✅ 开始重新生成分镜脚本...',
-      `📝 脚本模式: ${scriptMode === 'dialogue' ? '纯对话剧本' : '解说对话模式'}`,
-      ...(hasCustomReqForImport ? [`🎯 自定义要求: ${customRequirement.trim().slice(0, 50)}${customRequirement.trim().length > 50 ? '...' : ''}`] : []),
-      '⏳ 正在调用AI模型...'
-    ]);
-
-    try {
-      setGeneratingLog(prev => [...prev, '🤖 AI正在分析小说内容...']);
-      setStreamContent('');
-      const scriptScenes = await aiService.generateScript(
-        novelContent.trim(), scriptMode, customRequirement.trim() || undefined,
-        { model: selectedModel, providerId: selectedProviderId,
-          template: selectedScriptTemplate,
-          onChunk: (text) => setStreamContent(text) },
-      );
-      setGeneratingLog(prev => [...prev, `✅ AI分析完成，共生成 ${scriptScenes.length} 个分镜`]);
-      
-      const scenes: Scene[] = scriptScenes.map((s, index) => ({
-        id: uuidv4(),
-        order: s.order || index + 1,
-        description: s.sceneDescription,
-        prompt: s.sceneDescription || '',
-        generationMode: 'text-to-image' as const,
-        images: {},
-        videos: [],
-        status: 'pending' as const,
-        dialogue: s.dialogue,
-        character: s.character,
-        narration: s.narration,
-        actionDescription: s.actionDescription
-      }));
-
-      const updatedProject: Project = {
-        ...editingProject,
-        name: newProjectName.trim(),
-        novelContent: novelContent.trim(),
-        script: scenes,
-        updatedAt: new Date(),
-      };
-
-      setGeneratingLog(prev => [...prev, '💾 正在保存项目...']);
-      await saveProject(updatedProject);
-      setProjects(projects.map(p => p.id === updatedProject.id ? updatedProject : p));
-      setGeneratingLog(prev => [...prev, '✅ 脚本导入成功！']);
-      
-      setTimeout(() => {
-        setGeneratingModal(false);
-        setModalVisible(false);
-        setEditingProject(null);
-        applyCreateDraft();
-      }, 1500);
-    } catch (error) {
-      setGeneratingLog(prev => [...prev, `❌ 导入失败: ${error instanceof Error ? error.message : '请检查API配置'}`]);
-      console.error(error);
-    } finally {
-      setGenerating(false);
-    }
-  };
-
   const openCreateModal = () => {
     setEditingProject(null);
     applyCreateDraft();
+    // 同步最新的快速提示词（可能在上次使用后被右键编辑过）
+    setQuickPrompt(getScriptQuickPrompt());
+    setQuickPromptCustom(isCustomScriptQuickPrompt());
     setModalVisible(true);
+  };
+
+  /** 左键：把内置快速提示词写入「自定义创作要求」输入框 */
+  const handleInsertQuickPrompt = () => {
+    const text = getScriptQuickPrompt();
+    setQuickPrompt(text);
+    setCustomRequirement(prev => insertQuickPrompt(prev, text));
+  };
+
+  /** 右键编辑弹窗保存：持久化并刷新按钮状态 */
+  const handleSaveQuickPrompt = (text: string) => {
+    saveScriptQuickPrompt(text);
+    setQuickPrompt(getScriptQuickPrompt());
+    setQuickPromptCustom(isCustomScriptQuickPrompt());
+    setQuickEditOpen(false);
+    message.success('快速提示词已保存，左键点击即可直接输入');
+  };
+
+  const insertQuickNovel = () => {
+    const saved = (quickNovelText || '').trim();
+    if (!saved) {
+      setQuickNovelDraft('');
+      setQuickNovelOpen(true);
+      message.info('还没有保存常用原文，请先在弹窗中编辑并保存');
+      return;
+    }
+    setNovelContent(prev => (prev && prev.trim() ? prev.replace(/\s+$/, '') + '\n\n' + saved : saved));
+    message.success('已插入常用原文');
+  };
+
+  const openQuickNovelEditor = () => {
+    setQuickNovelDraft(quickNovelText);
+    setQuickNovelOpen(true);
+  };
+
+  const saveQuickNovel = () => {
+    const text = quickNovelDraft.trim();
+    setQuickNovelText(text);
+    try { localStorage.setItem('quick_novel_text', text); } catch { /* ignore */ }
+    setQuickNovelOpen(false);
+    message.success(text ? '常用原文已保存，左键点击即可插入' : '已清空常用原文');
   };
 
   if (loading) {
     return (
       <div className={styles.loadingContainer}>
-        <Spin size="large" />
+        <ThinkingIndicator />
       </div>
     );
   }
 
   return (
-    <div className={styles.container}>
-      <div className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTitleRow}>
-            <h1>我的作品</h1>
-            <span className={styles.heroCount}>{projects.length}</span>
-          </div>
-          <p className={styles.heroSubtle}>项目、分镜与创作入口统一管理</p>
-        </div>
-        <div className={styles.heroActions}>
-          <div className={styles.heroStat}>
-            <span>总分镜</span>
-            <strong>{totalScenes}</strong>
-          </div>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-            新建项目
-          </Button>
-        </div>
-      </div>
-
+    <LibraryPage
+      title="作品区"
+      summary={<>{projects.length} 个项目 · {totalScenes} 个分镜</>}
+      actions={<>
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>新建项目</Button>
+      </>}
+    >
       {projects.length === 0 ? (
-        <div className={styles.emptyPanel}>
-          <Empty
-            description="还没有任何项目"
-            className={styles.empty}
-          >
-            <Button type="primary" onClick={openCreateModal}>
-              创建第一个项目
-            </Button>
-          </Empty>
-        </div>
+        <EmptyPanel kind="project" description="还没有任何项目" action="创建第一个项目" onCreate={openCreateModal} />
       ) : (
-        <Row gutter={[24, 24]} className={styles.projectGrid}>
-          {projects.map(project => (
-            <Col key={project.id} xs={24} sm={12} md={8} lg={6}>
-              <Card
-                hoverable
-                className={styles.projectCard}
-                cover={
-                  <div className={styles.cardCover}>
-                    <div className={styles.coverBadge}>{project.script.length} 镜</div>
-                    {project.cover ? (
-                      <img src={project.cover} alt={project.name} />
-                    ) : project.script?.[0]?.images?.keyFrame ? (
-                      <img src={project.script[0].images.keyFrame} alt={project.name} />
-                    ) : (
-                      <div className={styles.placeholder}>
-                        <PlayCircleOutlined />
-                      </div>
-                    )}
-                  </div>
-                }
-                actions={[
-                  <EditOutlined key="edit" onClick={(e) => openEditModal(project, e)} />,
-                  <Popconfirm
-                    key="delete"
-                    title="确定删除此项目？"
-                    onConfirm={() => handleDeleteProject(project.id)}
-                    okText="确定"
-                    cancelText="取消"
-                  >
-                    <DeleteOutlined onClick={(e) => e.stopPropagation()} />
-                  </Popconfirm>,
-                ]}
-                onClick={() => handleOpenProject(project)}
-              >
-                <div className={styles.cardMeta}>
-                  <div className={styles.cardTitleRow}>
-                    <div className={styles.cardTitle}>{project.name}</div>
-                    <Tag className={styles.sceneTag}>{project.script.length} 分镜</Tag>
-                  </div>
-                  <div className={styles.cardDesc}>
-                    <span>最近更新</span>
-                    <strong>{new Date(project.updatedAt).toLocaleDateString()}</strong>
-                  </div>
-                </div>
-              </Card>
-            </Col>
-          ))}
-        </Row>
+        <ProjectGrid projects={projects} handleOpenProject={handleOpenProject}
+          openEditModal={openEditModal} handleDeleteProject={handleDeleteProject} />
       )}
 
       <Modal
@@ -536,17 +498,6 @@ const ProjectList: React.FC = () => {
             >
               取消
             </Button>
-            {editingProject?.script.length ? (
-              <Button
-                type="default"
-                icon={<RobotOutlined />}
-                loading={generating}
-                disabled={!selectedScriptTemplate}
-                onClick={handleImportScript}
-              >
-                重新导入脚本
-              </Button>
-            ) : null}
             {editingProject ? (
               <Button type="primary" onClick={handleUpdateProject}>
                 保存项目
@@ -555,8 +506,8 @@ const ProjectList: React.FC = () => {
               <Button
                 type="primary"
                 icon={<RobotOutlined />}
-                loading={generating}
-                disabled={!selectedScriptTemplate}
+                loading={!!request}
+                disabled={!selectedScriptTemplate?.positive_prompt?.trim()}
                 onClick={handleCreateProject}
               >
                 AI 生成脚本
@@ -614,32 +565,32 @@ const ProjectList: React.FC = () => {
                   <span className={styles.projectConfigTitle}>脚本模式</span>
                   <span className={styles.projectConfigHint}>选择输出结构</span>
                 </div>
-                <Radio.Group
-                  value={scriptMode}
-                  onChange={(e) => setScriptMode(e.target.value)}
-                  className={styles.modeSelector}
-                >
-                  <Radio.Button value="dialogue">纯对话剧本</Radio.Button>
-                  <Radio.Button value="narration">解说对话模式</Radio.Button>
-                </Radio.Group>
+                <LensTabs label="脚本模式" value={scriptMode}
+                  onChange={value => setScriptMode(value as ScriptMode)}
+                  options={[{ value: 'dialogue', label: '纯对话剧本' }, { value: 'narration', label: '解说对话模式' }]} />
+                <ContinuitySwitch value={continuity} onChange={setContinuity} />
               </div>
               <div className={styles.projectConfigBlock}>
                 <div className={styles.projectConfigBlockHead}>
-                  <span className={styles.projectConfigTitle}>脚本模板 <Tag color="red" style={{ marginLeft: 6, fontSize: 11 }}>必选</Tag></span>
+                  <span className={styles.projectConfigTitle}>
+                    脚本模板 <em className={styles.badgeRequired}>必选</em>
+                  </span>
                   <span className={styles.projectConfigHint}>控制生成风格</span>
                 </div>
                 {scriptTemplates.length > 0 ? (
                   <Select
+                    label="脚本模板"
                     placeholder="必须选择提示词库中的脚本模板"
                     value={selectedScriptTemplateId}
                     onChange={setSelectedScriptTemplateId}
-                    options={scriptTemplates.map(t => ({ label: t.name, value: t.id }))}
+                    options={scriptTemplates}
                   />
                 ) : (
                   <div className={styles.projectInlineNotice}>
                     当前没有可用脚本模板，请先去提示词库创建。
                   </div>
                 )}
+                <TemplateDetails template={selectedScriptTemplate} />
               </div>
               {providers.length > 0 && (
                 <div className={`${styles.projectConfigBlock} ${styles.projectModelBlock}`}>
@@ -649,6 +600,7 @@ const ProjectList: React.FC = () => {
                   </div>
                   <div className={styles.modelSelectorRow}>
                     <Select
+                      label="API 平台"
                       placeholder="选择API平台"
                       value={selectedProviderId}
                       onChange={(val) => {
@@ -656,18 +608,16 @@ const ProjectList: React.FC = () => {
                         setSelectedModel(undefined);
                       }}
                       className={styles.providerSelect}
-                      options={providers.map(p => ({ label: p.name, value: p.id }))}
+                      options={providers}
                     />
                     <Select
+                      label="模型"
                       placeholder="选择模型"
                       value={selectedModel}
                       onChange={setSelectedModel}
                       className={styles.modelSelect}
-                      options={availableModels.map(m => ({ label: m.id, value: m.id }))}
+                      options={availableModels}
                       showSearch
-                      filterOption={(input, option) =>
-                        (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
-                      }
                     />
                   </div>
                 </div>
@@ -684,6 +634,18 @@ const ProjectList: React.FC = () => {
                 </div>
               </div>
               <div className={styles.formItem}>
+                <div className={styles.findReplaceBar}>
+                  <Tooltip title="左键：插入已保存的常用原文；右键：编辑常用原文">
+                    <Button
+                      size="small"
+                      icon={<ThunderboltOutlined />}
+                      className={styles.quickNovelBtn}
+                      onClick={insertQuickNovel}
+                      onContextMenu={(e) => { e.preventDefault(); openQuickNovelEditor(); }}
+                    >快速输入原文</Button>
+                  </Tooltip>
+                  <span className={styles.quickNovelHint}>左键插入 · 右键编辑</span>
+                </div>
                 <TextArea
                   placeholder="请输入小说原文内容，AI 将根据原文自动生成分镜脚本..."
                   value={novelContent}
@@ -704,7 +666,24 @@ const ProjectList: React.FC = () => {
               <div className={styles.formItem}>
                 <div className={styles.customReqHeader}>
                   <BulbOutlined className={styles.customReqIcon} />
-                  <label>创作要求 <Tag color="purple" style={{ marginLeft: 6, fontSize: 11 }}>可选</Tag></label>
+                  <label>创作要求 <em className={styles.badgeOptional}>可选</em></label>
+                </div>
+                <div className={styles.quickPromptRow}>
+                  <button
+                    type="button"
+                    className={styles.quickPromptBtn}
+                    onClick={handleInsertQuickPrompt}
+                    onContextMenu={(e) => { e.preventDefault(); setQuickEditOpen(true); }}
+                    title="左键：把内置提示词写入创作要求输入框 · 右键：编辑提示词内容"
+                  >
+                    <ThunderboltOutlined />
+                    <span>快速提示词</span>
+                  </button>
+                  <span className={styles.quickPromptPreview} title={quickPrompt}>
+                    {quickPrompt.length > 30 ? `${quickPrompt.slice(0, 30)}…` : quickPrompt}
+                  </span>
+                  <span className={styles.quickPromptTip}>左键插入 · 右键编辑</span>
+                  {quickPromptCustom && <span className={styles.quickPromptCustomTag}>自定义</span>}
                 </div>
                 <TextArea
                   placeholder="例如：主角说话要更有霸气，不要出现旁白解说，控制每集分镜在15个以内，多写动作描写..."
@@ -721,44 +700,62 @@ const ProjectList: React.FC = () => {
         </div>
       </Modal>
 
+      {request && <ScriptGenerationModal request={request} onAccept={saveGeneratedProject}
+        onClose={() => setRequest(undefined)} />}
+
+      {/* 快速提示词编辑弹窗（右键创作要求上方的按钮打开） */}
+      <ScriptQuickPromptModal
+        open={quickEditOpen}
+        value={quickPrompt}
+        defaultText={DEFAULT_SCRIPT_QUICK_PROMPT}
+        isCustom={quickPromptCustom}
+        onCancel={() => setQuickEditOpen(false)}
+        onSubmit={handleSaveQuickPrompt}
+      />
+
+      {/* 常用原文编辑弹窗 */}
       <Modal
-        title="🎬 生成分镜脚本"
-        open={generatingModal}
-        footer={generating ? null : [
-          <Button key="close" onClick={() => setGeneratingModal(false)}>关闭</Button>
-        ]}
-        closable={!generating}
-        maskClosable={false}
+        title={null}
+        open={quickNovelOpen}
+        onCancel={() => setQuickNovelOpen(false)}
+        footer={null}
+        width={760}
         centered
-        width={500}
-        forceRender
-        destroyOnHidden={false}
+        className={styles.quickNovelModal}
       >
-        <div className={styles.generatingLog}>
-          {generatingLog.map((log, index) => (
-            <p key={index} className={styles.logItem}>{log}</p>
-          ))}
-          {generating && <Spin size="small" style={{ marginTop: 8 }} />}
-          {streamContent && (
-            <div className={styles.streamBox}>
-              <div className={styles.streamLabel}>AI 实时输出:</div>
-              <pre className={styles.streamText}>{streamContent}</pre>
-            </div>
-          )}
+        <div className={styles.quickNovelHead}>
+          <span className={styles.quickNovelIcon}><ThunderboltOutlined /></span>
+          <div className={styles.quickNovelHeadText}>
+            <div className={styles.quickNovelTitle}>常用原文</div>
+            <div className={styles.quickNovelSub}>保存后，左键点击「快速输入原文」即可一键插入到小说原文输入框</div>
+          </div>
+        </div>
+        <div className={styles.quickNovelBody}>
+          <TextArea
+            value={quickNovelDraft}
+            onChange={(e) => setQuickNovelDraft(e.target.value)}
+            placeholder="粘贴你常用的设定 / 世界观 / 章节开头，保存后可反复一键插入"
+            autoSize={{ minRows: 12, maxRows: 20 }}
+            className={styles.quickNovelInput}
+          />
+        </div>
+        <div className={styles.quickNovelFoot}>
+          <Button onClick={() => setQuickNovelOpen(false)}>取消</Button>
+          <Button type="primary" onClick={saveQuickNovel}>保存</Button>
         </div>
       </Modal>
 
-      {/* 脚本编辑弹窗 */}
       <ScriptEditorModal
         visible={scriptEditorVisible}
         scenes={scriptEditorProject?.script || []}
+        projectName={scriptEditorProject?.name}
         onClose={() => {
           setScriptEditorVisible(false);
           setScriptEditorProject(null);
         }}
         onImport={handleScriptImport}
       />
-    </div>
+    </LibraryPage>
   );
 };
 

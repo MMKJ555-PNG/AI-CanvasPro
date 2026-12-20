@@ -10,6 +10,22 @@ export default defineConfig(async () => ({
   base: isGitHub ? '/AI-CanvasPro/' : '/',
   plugins: [react()],
   clearScreen: false,
+  // 预打包核心依赖：避免开发中途发现新依赖触发 re-optimize + 整页重载（表现为"改代码闪一下/白屏"）
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'react/jsx-runtime',
+      'react-router-dom',
+      'recoil',
+      'antd',
+      '@ant-design/icons',
+      '@xyflow/react',
+      'uuid',
+      'idb',
+    ],
+  },
   build: {
     // 提高警告阈值，vendor 分包后单块仍可能偏大属正常
     chunkSizeWarningLimit: 1000,
@@ -35,9 +51,25 @@ export default defineConfig(async () => ({
           host,
           port: 1421,
         }
-      : undefined,
+      : {
+          // 桌面 WebView 里 HMR 走本机 ws；报错保留 overlay 便于定位，但不会中断进程
+          overlay: true,
+        },
     watch: {
-      ignored: ["**/src-tauri/**"],
+      // 等编辑器把文件写完再触发，避免读到半截文件导致 HMR 报语法错误
+      awaitWriteFinish: {
+        stabilityThreshold: 120,
+        pollInterval: 30,
+      },
+      // 忽略产物、构建缓存、测试/调试目录，避免文件锁导致 watcher 崩溃（EBUSY）
+      ignored: [
+        "**/src-tauri/**",
+        "**/.dbg/**",
+        "**/dist/**",
+        "**/node_modules/**",
+        "**/.git/**",
+        "**/*.log",
+      ],
     },
   },
 }));

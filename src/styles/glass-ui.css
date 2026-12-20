@@ -1,0 +1,271 @@
+/* Shared controls for all routes and for Ant Design portals mounted under body.
+   Layout, padding and scroll bounds stay with each editor. */
+.ant-app { height: 100%; color: var(--ink); }
+body { font-family: var(--font-ui); }
+:where(article, div, section):has(> .studio-pane) { isolation: isolate; }
+:root[data-theme] .ant-btn:not(.ant-btn-link, .ant-btn-text) {
+  border-radius: var(--r-full) !important;
+  font-weight: 600;
+  transition: color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+:root[data-theme] .ant-btn.ant-btn-default:not(:disabled, .ant-btn-dangerous) {
+  background: var(--glass-surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge), var(--glass-edge-bottom), var(--depth-1);
+}
+:root[data-theme] .ant-btn.ant-btn-primary:not(:disabled, .ant-btn-dangerous, .ant-btn-background-ghost) {
+  color: var(--action-ink) !important;
+  opacity: 1;
+  /* Ant renders loading and confirmation buttons without a lens. */
+  background: var(--action) !important;
+  border-color: var(--action-line) !important;
+  box-shadow: var(--action-shadow) !important;
+  backdrop-filter: var(--blur-regular);
+}
+:root[data-theme] .ant-btn-primary:not(:disabled, .ant-btn-dangerous, .ant-btn-background-ghost, :has(> .studio-lens)):hover {
+  background: var(--action-hover) !important;
+}
+:root[data-theme] .ant-btn-primary:not(:disabled, .ant-btn-dangerous, .ant-btn-background-ghost, :has(> .studio-lens)):active {
+  background: var(--action-pressed) !important;
+}
+:root[data-theme] .ant-btn.ant-btn-dangerous:not(:disabled, .ant-btn-text, .ant-btn-link) {
+  background: var(--danger-tint) !important;
+  color: var(--danger) !important;
+  border-color: var(--danger-line) !important;
+}
+:root[data-theme] .ant-btn.ant-btn-dangerous.ant-btn-primary:not(:disabled) {
+  background: var(--danger) !important;
+  color: var(--danger-fg) !important;
+}
+:root[data-theme] .ant-btn.ant-btn:has(> .studio-lens):not(:disabled) {
+  isolation: isolate;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  backdrop-filter: none !important;
+  overflow: visible;
+}
+:root[data-theme] .ant-btn.ant-btn-default:has(> .studio-lens):not(:disabled) { color: var(--ink) !important; }
+:root[data-theme] .ant-btn:has(> .studio-lens) > :is(.ant-btn-icon, span:not(.studio-lens)) {
+  color: inherit !important;
+}
+:root[data-theme] .ant-btn:disabled {
+  opacity: 1 !important;
+  color: var(--disabled-fg) !important;
+  cursor: not-allowed;
+  box-shadow: none !important;
+}
+:root[data-theme] .ant-btn:disabled:not(.ant-btn-link, .ant-btn-text) {
+  background: var(--disabled-bg) !important;
+  border-color: var(--line) !important;
+}
+:root[data-theme] .ant-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.ant-btn-link { color: var(--accent); }
+.ant-btn-text:enabled:hover { background: var(--accent-tint); }
+
+/* Match the original rectangular fields. Only the outermost control draws a frame. */
+:root[data-theme] :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker,
+    .ant-select:where(:not(.ant-select-borderless, .ant-select-customize-input)) .ant-select-selector) {
+  color: var(--ink);
+  border-radius: var(--r-md) !important;
+  border: 1px solid var(--field-border) !important;
+  background: var(--field-bg) !important;
+  box-shadow: var(--depth-inset) !important;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast), background-color var(--dur-fast);
+}
+:root[data-theme] :is(.ant-input-sm, .ant-input-affix-wrapper-sm, .ant-input-number-sm,
+    .ant-select-sm .ant-select-selector) { border-radius: var(--r-sm) !important; }
+:root[data-theme] :is(.ant-input:hover, .ant-input-affix-wrapper:hover, .ant-input-number:hover, .ant-picker:hover,
+    .ant-select:where(:not(.ant-select-borderless, .ant-select-disabled)):hover .ant-select-selector) {
+  border-color: var(--fg-tertiary) !important;
+}
+:root[data-theme] :is(.ant-select-focused:not(.ant-select-borderless) .ant-select-selector,
+  .ant-input:focus, .ant-input-affix-wrapper-focused, .ant-input-number-focused, .ant-picker-focused) {
+  border-color: var(--focus) !important;
+  box-shadow: inset 0 1px 2px var(--accent-tint-strong), var(--ui-focus-ring) !important;
+}
+:root[data-theme] :is(.ant-input-status-error, .ant-input-affix-wrapper-status-error,
+  .ant-select-status-error:not(.ant-select-borderless) .ant-select-selector) {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px var(--danger-tint) !important;
+}
+:root[data-theme] :is(.ant-input-disabled, .ant-input-affix-wrapper-disabled, .ant-input-number-disabled,
+  .ant-select-disabled:not(.ant-select-borderless) .ant-select-selector) {
+  background: var(--disabled-bg) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--disabled-fg) !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+:root[data-theme] .ant-input-affix-wrapper.ant-input-affix-wrapper > :is(input, textarea).ant-input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+:root[data-theme] .ant-select-selection-placeholder {
+  color: var(--fg-quaternary) !important;
+  opacity: 1;
+}
+:root[data-theme] :is(.ant-input, .ant-input-number-input, textarea)::placeholder {
+  color: var(--fg-quaternary) !important;
+  opacity: 1;
+}
+:root[data-theme] .ant-select-disabled :is(.ant-select-selection-item, .ant-select-selection-placeholder) {
+  color: var(--disabled-fg) !important;
+  -webkit-text-fill-color: currentColor;
+}
+:root[data-theme] .ant-input-number-input { color: inherit; }
+:root[data-theme] .ant-input-number-group-addon {
+  background: var(--tab-track);
+  color: var(--quiet);
+  border-color: var(--field-border);
+}
+:root[data-theme] .ant-input-number-group > .ant-input-number:first-child {
+  border-start-end-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+}
+:root[data-theme] :is(.ant-input-clear-icon, .ant-select-clear, .ant-select-arrow, .ant-input-password-icon) {
+  color: var(--quiet);
+}
+.ant-checkbox .ant-checkbox-inner { border-radius: 6px; box-shadow: var(--glass-edge), var(--depth-1); }
+:root[data-theme] .ant-checkbox.ant-checkbox-checked:not(.ant-checkbox-disabled) .ant-checkbox-inner {
+  background: var(--action);
+  border-color: var(--action-line);
+  box-shadow: var(--action-shadow);
+  backdrop-filter: var(--blur-thin);
+}
+:root[data-theme] .ant-checkbox.ant-checkbox-checked:not(.ant-checkbox-disabled) .ant-checkbox-inner::after {
+  border-color: var(--action-ink);
+}
+.ant-checkbox-wrapper { color: var(--ink); }
+.ant-upload-wrapper .ant-upload-drag { background: var(--glass-thin); border-radius: 16px; }
+.ant-upload-wrapper .ant-upload-drag:hover { background: var(--accent-tint); }
+
+/* Floating menus, validation, dialogs and transient feedback share a frosted backdrop. */
+:root[data-theme] :is(.ant-modal-mask, .ant-drawer-mask) {
+  background: var(--ui-scrim) !important;
+  backdrop-filter: blur(5px);
+}
+:root[data-theme] .ant-modal-root .ant-modal .ant-modal-content,
+:root[data-theme] .ant-drawer .ant-drawer-content {
+  background: var(--surface-modal) !important;
+  border: 1px solid var(--glass-rim) !important;
+  color: var(--ink);
+  backdrop-filter: var(--blur-thick) !important;
+  box-shadow: var(--glass-edge), var(--glass-edge-bottom), var(--depth-3) !important;
+  overflow: hidden;
+}
+:root[data-theme] .ant-modal-root .ant-modal .ant-modal-content { border-radius: var(--r-2xl) !important; }
+.ant-modal .ant-modal-header, .ant-drawer .ant-drawer-header { background: transparent; }
+.ant-modal .ant-modal-title, .ant-drawer .ant-drawer-title { color: var(--ink); font-weight: 650; font-size: 18px; }
+.ant-modal .ant-modal-close, .ant-drawer .ant-drawer-close {
+  color: var(--quiet);
+  border-radius: 50%;
+  background: var(--fill-secondary);
+}
+.ant-modal .ant-modal-close:hover, .ant-drawer .ant-drawer-close:hover { background: var(--fill); color: var(--ink); }
+.ant-modal .ant-modal-body { color: var(--ink); }
+.ant-modal .ant-modal-footer { margin-top: 20px; }
+.premium-modal .ant-modal-content { padding: 0; }
+.premium-modal .ant-modal-header { display: none; }
+.premium-modal .ant-modal-body { padding: 24px; }
+.premium-modal .ant-modal-footer { padding: 16px 24px; margin: 0; border-top: 1px solid var(--line); }
+:root[data-theme] :is(.ant-select-dropdown, .ant-dropdown-menu, .ant-popover-inner,
+    .ant-tooltip-inner, .ant-picker-panel-container, .ant-message-notice-content, .ant-notification-notice) {
+  color: var(--ink) !important;
+  background: var(--surface-popover) !important;
+  border: 1px solid var(--glass-rim) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--glass-edge), var(--glass-edge-bottom), var(--depth-2) !important;
+  backdrop-filter: var(--blur-thick);
+}
+:root[data-theme] .ant-message .ant-message-notice-content { padding: 12px 18px; border-radius: var(--r-full) !important; }
+:root[data-theme] .ant-tooltip .ant-tooltip-inner { font-size: 13px; border-radius: 12px !important; }
+.ant-tooltip .ant-tooltip-arrow::before, .ant-popover .ant-popover-arrow::before { background: var(--surface-popover); }
+.ant-select-dropdown, .ant-dropdown .ant-dropdown-menu { padding: 6px; }
+:root[data-theme] :is(.ant-dropdown-menu .ant-dropdown-menu-item, .ant-select-dropdown .ant-select-item) {
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 12px;
+}
+:root[data-theme] :is(.ant-select-item-option-active:not(.ant-select-item-option-disabled),
+    .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):hover) {
+  background: var(--fill-secondary) !important;
+}
+:root[data-theme] .ant-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  color: var(--selected-ink) !important;
+  background: var(--selected-glass) !important;
+  box-shadow: var(--glass-edge-strong), var(--glass-edge-bottom), var(--depth-1);
+}
+.ant-select-item-option-selected .ant-select-item-option-state { color: inherit; }
+.ant-collapse { background: var(--glass-thin); border-color: var(--line); border-radius: 20px; }
+.ant-collapse > .ant-collapse-item { border-color: var(--line); }
+.ant-collapse .ant-collapse-content { background: var(--glass-thin); border-color: var(--line); }
+.ant-table-wrapper .ant-table { background: var(--glass-thin); }
+.ant-table-wrapper .ant-table-thead > tr > th { background: var(--surface); color: var(--quiet); }
+.ant-pagination .ant-pagination-item-active {
+  background: var(--selected-glass);
+  border-color: var(--glass-rim);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.ant-pagination .ant-pagination-item-active a { color: var(--selected-ink); }
+.ant-tag {
+  border-radius: var(--r-full);
+  padding-inline: 9px;
+  border-color: var(--line);
+  background: var(--glass-surface);
+  color: var(--quiet);
+}
+:root[data-theme] .ant-tag:is(.ant-tag-blue, .ant-tag-processing) {
+  background: var(--action);
+  color: var(--action-ink);
+  border-color: var(--action-line);
+  box-shadow: var(--action-shadow);
+}
+.ant-tag:is(.ant-tag-success, .ant-tag-green) { background: var(--success-tint); color: var(--success); border-color: var(--success-line); }
+.ant-tag:is(.ant-tag-warning, .ant-tag-orange) { background: var(--warning-tint); color: var(--warning); border-color: var(--warning-line); }
+.ant-tag:is(.ant-tag-error, .ant-tag-red) { background: var(--danger-tint); color: var(--danger); border-color: var(--danger-line); }
+.ant-empty .ant-empty-description { color: var(--quiet); }
+.ant-card { background: var(--glass-surface); border-radius: var(--r-xl); box-shadow: var(--depth-1); }
+.ant-card .ant-card-head { border-bottom-color: var(--line); }
+.ant-card-hoverable:hover { box-shadow: var(--depth-2); }
+.ant-progress .ant-progress-inner { background: var(--progress-track); }
+.ant-progress .ant-progress-bg { background: var(--progress-ink); }
+.ant-divider { border-color: var(--line); }
+@supports not (backdrop-filter: blur(3px)) {
+  :root[data-theme] { --surface-modal: var(--panel); --surface-popover: var(--panel); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep Ant's open/close lifecycle, placement and focus return. */
+  :root .ant-modal:is(.ant-zoom-enter-active, .ant-zoom-appear-active) {
+    animation-name: studio-dialog-open;
+    animation-duration: .34s;
+    animation-timing-function: cubic-bezier(.18,.84,.35,1);
+  }
+  :root :is(.ant-select-dropdown, .ant-dropdown, .ant-popover):is(
+      [class*='-enter-active'], [class*='-appear-active']) {
+    animation-duration: .32s;
+    animation-timing-function: cubic-bezier(.2,1.42,.36,1);
+  }
+  :root .ant-checkbox:not(.ant-checkbox-disabled) .ant-checkbox-inner,
+  :root :is(.ant-btn-icon-only, .ant-btn-text, .ant-btn-dangerous):not(:has(> .studio-lens)),
+  :root :is(.ant-modal-close, .ant-drawer-close) {
+    transition: scale .32s cubic-bezier(.2,1.55,.35,1), background-color .18s, color .18s, box-shadow .18s;
+  }
+  :root .ant-checkbox-wrapper:hover .ant-checkbox:not(.ant-checkbox-disabled) .ant-checkbox-inner,
+  :root :is(.ant-btn-icon-only, .ant-btn-text, .ant-btn-dangerous):enabled:not(:has(> .studio-lens)):hover,
+  :root :is(.ant-modal-close, .ant-drawer-close):hover { scale: 1.055; }
+  :root .ant-checkbox-wrapper:active .ant-checkbox:not(.ant-checkbox-disabled) .ant-checkbox-inner,
+  :root :is(.ant-btn-icon-only, .ant-btn-text, .ant-btn-dangerous):enabled:not(:has(> .studio-lens)):active,
+  :root :is(.ant-modal-close, .ant-drawer-close):active { scale: 1.1 .94; }
+}
+@keyframes studio-dialog-open {
+  0% { opacity: 0; transform: scale(.88, .82); }
+  65% { opacity: 1; transform: scale(1.008, 1.014); }
+  100% { opacity: 1; transform: none; }
+}

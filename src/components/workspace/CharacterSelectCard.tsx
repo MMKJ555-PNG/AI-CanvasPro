@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { memo } from 'react';
-import { Card, Checkbox } from 'antd';
+import { CheckOutlined } from '@ant-design/icons';
 import { LazyImage } from '../common';
 import { Character } from '../../types';
 import styles from './CharacterSelectCard.module.css';
@@ -22,7 +22,14 @@ const CharacterSelectCard: React.FC<CharacterSelectCardProps> = memo(({
 
   return (
     <div 
-      className={`${styles.card} ${isSelected ? styles.selected : ''}`}
+      className={styles.card}
+      role="button"
+      tabIndex={0}
+      aria-pressed={isSelected}
+      data-choice-tile={isSelected}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(); }
+      }}
       onClick={handleClick}
     >
       <div className={styles.avatar}>
@@ -33,7 +40,7 @@ const CharacterSelectCard: React.FC<CharacterSelectCardProps> = memo(({
         />
         {isSelected && (
           <div className={styles.checkMark}>
-            <Checkbox checked={true} />
+            <CheckOutlined />
           </div>
         )}
       </div>

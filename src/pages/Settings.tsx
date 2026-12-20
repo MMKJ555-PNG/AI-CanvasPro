@@ -1,29 +1,35 @@
+import { StreamCheck } from '../components/StreamCheck';
 import * as React from 'react';
 import { useState, useEffect } from 'react';
-import { Input, Button, Modal, Progress, Slider, Tag, Tooltip, Checkbox, Empty, Spin } from 'antd';
+import { Input, Modal, Tag, Tooltip, Checkbox, Empty } from 'antd';
+import { Select } from '../components/common/GlassSelect';
+import { Button, Slider, GlassChoiceGroup, GlassControl, LensTabs, GlassPane, ThinkingIndicator } from '../components/common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
+import { applyUiZoom, ZOOM_STORAGE_KEY } from '../utils/uiZoom';
 import {
-  PlusOutlined, DeleteOutlined, ApiOutlined, FolderOpenOutlined,
-  CloudDownloadOutlined, ReloadOutlined,
+  PlusOutlined, DeleteOutlined, ApiOutlined,
   EditOutlined, LinkOutlined, DownloadOutlined, CheckCircleOutlined,
   CloseCircleOutlined, EyeOutlined, EyeInvisibleOutlined, KeyOutlined,
   SearchOutlined, CheckOutlined, ThunderboltOutlined, SettingOutlined,
 } from '@ant-design/icons';
 import { aiService, categorizeModel, fetchModelsFromApi, testApiConnection } from '../services/aiService';
-import { saveDirHandle, getDirHandle, verifyPermission } from '../utils/downloadHelper';
 import { saveApiProviders, loadApiProviders, saveApiConfig } from '../services/secureStorage';
-import { checkForUpdate, downloadAndInstallUpdate, type UpdateStatus } from '../services/updateService';
+import { getGlobalReasoningLevel, saveGlobalReasoningLevel, REASONING_LEVELS, REASONING_PROTOCOLS, type ReasoningLevel } from '../services/textModelProfiles';
+import { ALL_IMAGE_PROTOCOLS, getProtocolLabel as getImageProtocolLabel } from '../services/imageModelProfiles';
+import { I2I_MODE_LABELS, type I2IMode } from '../services/imageI2ISettings';
 import {
-  ApiProvider, ProviderModel, ModelCategory, MODEL_CATEGORY_LABELS,
+  ApiProvider, ProviderModel, ModelCategory, MODEL_CATEGORY_LABELS, ProviderProtocolCompat,
 } from '../types';
+import { EmptyPanel, LibraryPage } from '../components/layout/LibraryPage';
+import finish from '../components/layout/CardFinish.module.css';
 import styles from './Settings.module.css';
 
-const { Password, TextArea } = Input;
+const { Password } = Input;
 
 const CAT_ICON: Record<ModelCategory, string> = { text:'💬', image:'🖼️', video:'🎬', audio:'🎵', other:'📦' };
-const CAT_COLOR: Record<ModelCategory, string> = { text:'#3b82f6', image:'#22c55e', video:'#f59e0b', audio:'#a855f7', other:'#6b7280' };
-const CAT_BG: Record<ModelCategory, string> = { text:'rgba(59,130,246,0.10)', image:'rgba(34,197,94,0.10)', video:'rgba(245,158,11,0.10)', audio:'rgba(168,85,247,0.10)', other:'rgba(107,114,128,0.08)' };
-const CAT_BORDER: Record<ModelCategory, string> = { text:'rgba(59,130,246,0.28)', image:'rgba(34,197,94,0.28)', video:'rgba(245,158,11,0.28)', audio:'rgba(168,85,247,0.28)', other:'rgba(107,114,128,0.18)' };
+const CAT_COLOR: Record<ModelCategory, string> = { text:'var(--action)', image:'#22c55e', video:'#f59e0b', audio:'#a855f7', other:'#6b7280' };
+const CAT_BG: Record<ModelCategory, string> = { text:'var(--glass-surface)', image:'rgba(34,197,94,0.10)', video:'rgba(245,158,11,0.10)', audio:'rgba(168,85,247,0.10)', other:'rgba(107,114,128,0.08)' };
+const CAT_BORDER: Record<ModelCategory, string> = { text:'var(--line)', image:'rgba(34,197,94,0.28)', video:'rgba(245,158,11,0.28)', audio:'rgba(168,85,247,0.28)', other:'rgba(107,114,128,0.18)' };
 
 const Settings: React.FC = () => {
   const [providers, setProviders] = useState<ApiProvider[]>([]);
@@ -35,8 +41,16 @@ const Settings: React.FC = () => {
   const [editApiUrl, setEditApiUrl] = useState('');
   const [editApiKey, setEditApiKey] = useState('');
   const [editModels, setEditModels] = useState<ProviderModel[]>([]);
-  const [manualModelText, setManualModelText] = useState('');
+  const [addModelOpen, setAddModelOpen] = useState(false);
+  const [newModelId, setNewModelId] = useState('');
+  const [newModelName, setNewModelName] = useState('');
+  const [renameTargetId, setRenameTargetId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [modelNameMap, setModelNameMap] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('model_display_names') || '{}') || {}; } catch { return {}; }
+  });
   const [editShowKey, setEditShowKey] = useState(false);
+  const [editProtocol, setEditProtocol] = useState<ProviderProtocolCompat>({ imageProtocol:'auto', textProtocol:'auto', i2iMode:'auto' });
   const [fetchLoading, setFetchLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<{visible:boolean;success:boolean;message:string}>({visible:false,success:false,message:''});
@@ -49,24 +63,24 @@ const Settings: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<ApiProvider | null>(null);
 
   const [temperature, setTemperature] = useState(0.6);
-  const [maxTokens, setMaxTokens] = useState(4096);
-  const [downloadPath, setDownloadPath] = useState('');
-
-  const [isTauri, setIsTauri] = useState(false);
-  const [appVersion, setAppVersion] = useState('0.1.0');
-  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({state:'idle'});
-  const [updateChecking, setUpdateChecking] = useState(false);
+  // 全局「推理模型最大输出」：0 = 不限制输出；存 localStorage，立即可读
+  const [reasoningMaxTokens, setReasoningMaxTokens] = useState<string>(() => {
+    try { return localStorage.getItem('reasoning_max_tokens') || '0'; } catch { return '0'; }
+  });
+  const [thinkingMode, setThinkingModeState] = useState<ReasoningLevel>(() => getGlobalReasoningLevel());
+  const [uiScale, setUiScale] = useState(() => {
+    const saved = localStorage.getItem('ui_zoom');
+    return saved ? Math.round(parseFloat(saved) * 100) : 100;
+  });
 
   // 统一系统设置弹窗
   const [sysOpen, setSysOpen] = useState(false);
 
   // ==================== init ====================
 
-  useEffect(() => {(async()=>{try{const a=await import('@tauri-apps/api/app');setAppVersion(await a.getVersion());setIsTauri(true)}catch{}})()},[]);
-
   useEffect(()=>{
     (async()=>{setProvidersLoading(true);try{const l=await loadApiProviders();setProviders(l);aiService.refreshProviders()}catch{}setProvidersLoading(false)})();
-    (async()=>{try{const{loadApiConfig}=await import('../services/secureStorage');const c=await loadApiConfig();if(c.temperature)setTemperature(parseFloat(c.temperature));if(c.maxTokens)setMaxTokens(parseInt(c.maxTokens))}catch{};const p=localStorage.getItem('download_path');if(p)setDownloadPath(p);try{const h=await getDirHandle();if(h){if(await verifyPermission(h))setDownloadPath(h.name);else{setDownloadPath('');localStorage.removeItem('download_path')}}}catch{}})();
+    (async()=>{try{const{loadApiConfig}=await import('../services/secureStorage');const c=await loadApiConfig();if(c.temperature)setTemperature(parseFloat(c.temperature))}catch{}})();
   },[]);
 
   // ==================== provider CRUD ====================
@@ -75,12 +89,14 @@ const Settings: React.FC = () => {
 
   const openAdd = () => {
     setEditingProvider(null); setEditName(''); setEditApiUrl(''); setEditApiKey('');
-    setEditModels([]); setManualModelText(''); setEditShowKey(false); setTestResult({visible:false,success:false,message:''});
+    setEditModels([]); setNewModelId(''); setNewModelName(''); setEditShowKey(false); setTestResult({visible:false,success:false,message:''});
+    setEditProtocol({ imageProtocol:'auto', textProtocol:'auto', i2iMode:'auto' });
     setEditOpen(true);
   };
   const openEdit = (p: ApiProvider) => {
     setEditingProvider(p); setEditName(p.name); setEditApiUrl(p.apiUrl); setEditApiKey(p.apiKey);
-    setEditModels([...p.models]); setManualModelText(''); setEditShowKey(false); setTestResult({visible:false,success:false,message:''});
+    setEditModels([...p.models]); setNewModelId(''); setNewModelName(''); setEditShowKey(false); setTestResult({visible:false,success:false,message:''});
+    setEditProtocol({ imageProtocol:'auto', textProtocol:'auto', i2iMode:'auto', ...(p.protocolCompat || {}) });
     setEditOpen(true);
   };
 
@@ -89,12 +105,17 @@ const Settings: React.FC = () => {
     if (!editApiUrl.trim()) { message.warning('请输入API地址'); return; }
     if (!editApiKey.trim()) { message.warning('请输入密钥'); return; }
     const now = new Date();
+    const protocolCompat = {
+      imageProtocol: editProtocol.imageProtocol || 'auto',
+      textProtocol: editProtocol.textProtocol || 'auto',
+      i2iMode: editProtocol.i2iMode || 'auto',
+    };
     try {
       if (editingProvider) {
-        await persist(providers.map(p => p.id===editingProvider.id ? {...p, name:editName.trim(), apiUrl:editApiUrl.trim(), apiKey:editApiKey.trim(), models:editModels, updatedAt:now} : p));
+        await persist(providers.map(p => p.id===editingProvider.id ? {...p, name:editName.trim(), apiUrl:editApiUrl.trim(), apiKey:editApiKey.trim(), models:editModels, protocolCompat, updatedAt:now} : p));
         message.success('API配置已更新');
       } else {
-        await persist([...providers, {id:`p-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name:editName.trim(), apiUrl:editApiUrl.trim(), apiKey:editApiKey.trim(), models:editModels, enabled:true, createdAt:now, updatedAt:now}]);
+        await persist([...providers, {id:`p-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name:editName.trim(), apiUrl:editApiUrl.trim(), apiKey:editApiKey.trim(), models:editModels, enabled:true, protocolCompat, createdAt:now, updatedAt:now}]);
         message.success('API平台已添加');
       }
     } catch (e: any) {
@@ -121,35 +142,51 @@ const Settings: React.FC = () => {
 
   const confirmModels = () => {
     const fetchedIds = new Set(fetchedModels.map(m => m.id));
-    const selectedFetched = fetchedModels.filter(m=>selectedIds.has(m.id));
+    const selectedFetched = fetchedModels
+      .filter(m=>selectedIds.has(m.id))
+      .map(m => ({ ...m, name: modelNameMap[m.id] || m.name || m.id }));
     const manualOnly = editModels.filter(m => !fetchedIds.has(m.id));
     setEditModels([...manualOnly, ...selectedFetched]);
     setModelOpen(false);
   };
 
-  const addManualModels = () => {
-    const ids = manualModelText
-      .split(/[\s,，]+/)
-      .map(id => id.trim())
-      .filter(Boolean);
-    if (ids.length === 0) { message.warning('请输入模型ID'); return; }
+  const displayNameOf = (id: string) => modelNameMap[id] || id;
 
-    const existing = new Set(editModels.map(m => m.id));
-    const additions: ProviderModel[] = [];
-    ids.forEach(id => {
-      if (existing.has(id)) return;
-      existing.add(id);
-      additions.push({ id, name: id, category: categorizeModel(id) });
+  const openRenameModel = (id: string) => {
+    setRenameTargetId(id);
+    setRenameDraft(modelNameMap[id] || '');
+  };
+
+  const saveRenameModel = () => {
+    if (!renameTargetId) return;
+    const name = renameDraft.trim();
+    setModelNameMap(prev => {
+      const next = { ...prev };
+      if (name) next[renameTargetId] = name; else delete next[renameTargetId];
+      try { localStorage.setItem('model_display_names', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
     });
+    // 同步更新已选模型显示名（ID 保持不变）
+    setEditModels(prev => prev.map(x => x.id === renameTargetId ? { ...x, name: name || x.id } : x));
+    setRenameTargetId(null);
+    message.success(name ? '模型显示名称已更新（模型 ID 不变）' : '已恢复为模型 ID');
+  };
 
-    if (additions.length === 0) {
-      message.info('输入的模型已存在');
-      return;
-    }
+  const openAddModel = () => {
+    setNewModelId('');
+    setNewModelName('');
+    setAddModelOpen(true);
+  };
 
-    setEditModels(prev => [...prev, ...additions]);
-    setManualModelText('');
-    message.success(`已添加 ${additions.length} 个模型`);
+  const submitAddModel = () => {
+    const id = newModelId.trim();
+    const name = newModelName.trim();
+    if (!id) { message.warning('请输入模型 ID'); return; }
+    if (editModels.some(m => m.id === id)) { message.info('该模型 ID 已存在'); return; }
+    const model: ProviderModel = { id, name: name || id, category: categorizeModel(id) };
+    setEditModels(prev => [...prev, model]);
+    setAddModelOpen(false);
+    message.success('已添加模型：' + (name || id));
   };
 
   const toggleModel = (id:string, checked:boolean) => setSelectedIds(p=>{const n=new Set(p);checked?n.add(id):n.delete(id);return n});
@@ -168,13 +205,30 @@ const Settings: React.FC = () => {
   // ==================== system ====================
 
   const handleTemp = async (v:number) => { setTemperature(v); const {loadApiConfig} = await import('../services/secureStorage'); const c = await loadApiConfig(); await saveApiConfig({...c, temperature:String(v)}); aiService.refreshConfig(); };
-  const handleMaxTokens = async (v:number) => { setMaxTokens(v); const {loadApiConfig} = await import('../services/secureStorage'); const c = await loadApiConfig(); await saveApiConfig({...c, maxTokens:String(v)}); aiService.refreshConfig(); };
-  const handleDownload = async () => {
-    try{const h=await(window as any).showDirectoryPicker({mode:'readwrite',startIn:'downloads'});setDownloadPath(h.name);await saveDirHandle(h);localStorage.setItem('download_path',h.name);message.success(`已选择: ${h.name}`)}catch(e:any){if(e.name!=='AbortError')message.error('选择失败')}
+  const persistReasoningMaxTokens = (raw: string) => {
+    const n = Math.max(0, Math.floor(Number(raw) || 0));
+    // 该值在请求时从 localStorage 实时读取，无需刷新 aiService 配置缓存
+    try { localStorage.setItem('reasoning_max_tokens', String(n)); } catch { /* ignore */ }
   };
-  const handleCheck = async () => { setUpdateChecking(true); setUpdateStatus({state:'checking'}); try{const u=await checkForUpdate();if(u)setUpdateStatus({state:'available',version:u.version,body:u.body||undefined});else{setUpdateStatus({state:'up-to-date'});message.success('已是最新版本')}}catch(e:any){setUpdateStatus({state:'error',message:e.message||'检查失败'})}finally{setUpdateChecking(false)} };
-  const handleDownloadUpd = async () => { if(updateStatus.state!=='available')return; try{const u=await checkForUpdate();if(!u){message.info('无可用更新');return}setUpdateStatus({state:'downloading',progress:0});await downloadAndInstallUpdate(u,(p:number)=>setUpdateStatus({state:'downloading',progress:p}));setUpdateStatus({state:'ready',version:u.version})}catch(e:any){setUpdateStatus({state:'error',message:e.message||'下载失败'})} };
-
+  const handleReasoningMaxTokens = () => {
+    const n = Math.max(0, Math.floor(Number(reasoningMaxTokens) || 0));
+    setReasoningMaxTokens(String(n));
+    persistReasoningMaxTokens(String(n));
+  };
+  const handleThinkingMode = (level: ReasoningLevel) => {
+    setThinkingModeState(level);
+    saveGlobalReasoningLevel(level);
+    aiService.refreshConfig();
+    const label = REASONING_LEVELS.find(l => l.value === level)?.label || level;
+    message.success(level === 'off'
+      ? '已关闭思考推理：所有文本模型按各自默认行为运行'
+      : `已全局应用思考推理强度：${label}`);
+  };
+  const handleUiScale = (v: number) => {
+    setUiScale(v);
+    applyUiZoom(v);
+    localStorage.setItem(ZOOM_STORAGE_KEY, String(v / 100));
+  };
   // ==================== utils ====================
 
   const maskUrl = (u:string) => { try{const p=new URL(u);return`${p.protocol}//${p.hostname}${p.pathname}`}catch{return u.length>40?u.slice(0,40)+'...':u} };
@@ -190,65 +244,38 @@ const Settings: React.FC = () => {
   // ==================== RENDER ====================
 
   return (
-    <div className={styles.container}>
-
-      <div className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTitleRow}>
-            <h1>设置</h1>
-            <span className={styles.heroCount}>{providers.length}</span>
-          </div>
-          <p className={styles.heroSubtle}>集中管理 API 平台、系统参数与下载配置</p>
+    <LibraryPage
+      title="设置" count={providers.length}
+      description="集中管理 API 平台与系统参数"
+      summary={<>已连接平台<strong>{providers.length}</strong></>}
+      actions={<Button icon={<SettingOutlined />} onClick={() => setSysOpen(true)}>系统设置</Button>}
+    >
+      <section>
+        <div className={styles.sectionHead}>
+          <h2><ThunderboltOutlined />第三方API平台
+            {providers.length > 0 && <span>{providers.length} 个平台</span>}
+          </h2>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>添加API</Button>
         </div>
-        <div className={styles.heroActions}>
-          <div className={styles.heroStat}>
-            <span>已连接平台</span>
-            <strong>{providers.length}</strong>
-          </div>
-          <Tooltip title="系统设置">
-            <Button
-              icon={<SettingOutlined />}
-              className={styles.sysBtn}
-              onClick={() => setSysOpen(true)}
-            >
-              系统设置
-            </Button>
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* ======== API 平台 ======== */}
-      <div className={styles.apiSection}>
-        <div className={styles.sectionPanel}>
-          <div className={styles.sectionHead}>
-            <div className={styles.sectionHeadL}>
-              <ThunderboltOutlined className={styles.sectionHeadIcon} />
-              <h2 className={styles.sectionTitle}>第三方API平台</h2>
-              {providers.length > 0 && <span className={styles.countBadge}>{providers.length} 个平台</span>}
-            </div>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openAdd} className={styles.addBtn}>添加API</Button>
-          </div>
-
-          {providersLoading ? <div className={styles.loadingWrap}><Spin /></div>
+        {providersLoading ? <div className={styles.loadingWrap}><ThinkingIndicator /></div>
           : providers.length === 0 ? (
-            <div className={styles.emptyBox}>
-              <div className={styles.emptyIcon}><ApiOutlined style={{fontSize:52}} /></div>
-              <Empty description="暂无API平台配置" />
-              <Button type="primary" icon={<PlusOutlined />} onClick={openAdd} style={{marginTop:16}}>添加第一个API平台</Button>
-            </div>
+            <EmptyPanel kind="api" description="暂无 API 平台配置" action="添加第一个API平台" onCreate={openAdd} />
           ) : (
             <div className={styles.cardList}>
               {providers.map(p => (
-                <div key={p.id} className={styles.apiCard}>
+                <article key={p.id} className={`${styles.apiCard} ${finish.blue}`}>
+                  <span className={finish.wash} aria-hidden="true" />
+                  <GlassPane />
                   <div className={styles.apiCardTop}>
-                    <div className={styles.apiLogo}><ApiOutlined className={styles.apiLogoIcon} /></div>
+                    <span className={finish.tile} aria-hidden="true"><ApiOutlined /></span>
                     <div className={styles.apiNameBlock}>
-                      <span className={styles.apiName}>{p.name}</span>
+                      <span className={styles.apiName} title={p.name}>{p.name}</span>
                       <span className={styles.apiCount}>{p.models.length > 0 ? `${p.models.length} 个模型` : '无模型'}</span>
                     </div>
                     <div className={styles.apiActions}>
-                      <Tooltip title="编辑"><Button type="text" size="small" icon={<EditOutlined />} onClick={()=>openEdit(p)} className={styles.actBtn} /></Tooltip>
-                      <Tooltip title="删除"><Button type="text" size="small" danger icon={<DeleteOutlined />} onClick={()=>setDeleteTarget(p)} className={styles.actBtn} /></Tooltip>
+                      <StreamCheck provider={p} />
+                      <Tooltip title="编辑"><Button type="text" aria-label="编辑平台" size="small" icon={<EditOutlined />} onClick={()=>openEdit(p)} className={styles.actBtn} /></Tooltip>
+                      <Tooltip title="删除"><Button type="text" aria-label="删除平台" size="small" danger icon={<DeleteOutlined />} onClick={()=>setDeleteTarget(p)} className={styles.actBtn} /></Tooltip>
                     </div>
                   </div>
                   <div className={styles.apiCardBody}>
@@ -256,15 +283,14 @@ const Settings: React.FC = () => {
                     <div className={styles.apiRow}><KeyOutlined className={styles.apiRowIcon} /><span className={styles.apiRowText}>{maskKey(p.apiKey)}</span></div>
                     <div className={styles.apiModels}>
                       {p.models.length===0 ? <span className={styles.noModels}>尚未选择模型，点击编辑后可拉取</span>
-                      : <div className={styles.tagWrap}>{p.models.slice(0,8).map(m=><Tag key={m.id} color={CAT_COLOR[m.category]} className={styles.modelTag}>{m.id}</Tag>)}{p.models.length>8&&<Tag className={styles.tagMore}>+{p.models.length-8}</Tag>}</div>}
+                      : <div className={styles.tagWrap}>{p.models.slice(0,8).map(m=><Tag key={m.id} style={{ background: CAT_BG[m.category], borderColor: CAT_BORDER[m.category], color: 'var(--ink)' }} className={styles.modelTag}>{m.name || m.id}</Tag>)}{p.models.length>8&&<Tag className={styles.tagMore}>+{p.models.length-8}</Tag>}</div>}
                     </div>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           )}
-        </div>
-      </div>
+      </section>
 
       {/* ======== 统一系统设置弹窗 ======== */}
       <Modal
@@ -272,7 +298,7 @@ const Settings: React.FC = () => {
         open={sysOpen}
         onCancel={() => setSysOpen(false)}
         footer={null}
-        width={480}
+        width={680}
         centered
         className={styles.sysModal}
         forceRender destroyOnHidden={false}
@@ -283,6 +309,18 @@ const Settings: React.FC = () => {
             <span className={styles.sysModalBarTitle}>系统设置</span>
           </div>
           <div className={styles.sysModalContent}>
+            {/* 界面缩放 */}
+            <div className={`${styles.sysBlock} ${styles.sysBlockWide}`}>
+              <div className={styles.sysBlockHead}>
+                <SettingOutlined className={styles.sysBlockIcon} />
+                <span className={styles.sysBlockLabel}>界面缩放</span>
+                <span className={styles.sysBlockVal}>{uiScale}%</span>
+              </div>
+              <LensTabs label="界面缩放" value={String(uiScale)}
+                options={[100, 110, 120, 130].map(v => ({ value: String(v), label: v + '%' }))}
+                onChange={value => handleUiScale(Number(value))} />
+              <p className={styles.sysBlockHint}>选择界面显示大小，立即生效并自动保存。默认100%，高分屏或字体偏小时可选110%~130%。</p>
+            </div>
             {/* 温度 */}
             <div className={styles.sysBlock}>
               <div className={styles.sysBlockHead}>
@@ -290,48 +328,53 @@ const Settings: React.FC = () => {
                 <span className={styles.sysBlockLabel}>AI 稳定性</span>
                 <span className={styles.sysBlockVal}>{temperature}</span>
               </div>
-              <Slider min={0.1} max={2.0} step={0.1} value={temperature} onChange={handleTemp} tooltip={{formatter:(v:any)=>`${v}`}} />
+              <Slider label="AI 稳定性" min={0.1} max={2} step={0.1} value={temperature} onChange={handleTemp} />
               <p className={styles.sysBlockHint}>0 = 高度确定 · 1 = 平衡 · 2 = 高度创造</p>
             </div>
+            {/* 全局推理模型最大输出 */}
             <div className={styles.sysBlock}>
               <div className={styles.sysBlockHead}>
                 <ThunderboltOutlined className={styles.sysBlockIcon} />
-                <span className={styles.sysBlockLabel}>脚本生成最大输出</span>
-                <span className={styles.sysBlockVal}>{maxTokens} tokens</span>
+                <span className={styles.sysBlockLabel}>推理模型最大输出</span>
+                <span className={styles.sysBlockVer}>0 = 不限制</span>
               </div>
-              <Slider min={1024} max={16000} step={1024} value={maxTokens} onChange={handleMaxTokens} tooltip={{formatter:(v:any)=>`${v} tokens`}} />
-              <p className={styles.sysBlockHint}>AI脚本最大输出长度。小模型4096,大模型可设16000。过高会导致API拒绝</p>
+              <Input
+                value={reasoningMaxTokens}
+                onChange={e => {
+                  const v = e.target.value.replace(/[^\d]/g, '');
+                  setReasoningMaxTokens(v);
+                  persistReasoningMaxTokens(v);
+                }}
+                onBlur={handleReasoningMaxTokens}
+                onPressEnter={handleReasoningMaxTokens}
+                inputMode="numeric"
+                placeholder="0（不限制）"
+                suffix={<span className={styles.sysTokenUnit}>tokens</span>}
+              />
+              <p className={styles.sysBlockHint}>全局作用于所有推理模型的调用。默认 0 = 不限制输出长度；填写数值后，所有推理模型请求统一携带该 max_tokens。</p>
             </div>
-            {/* 下载 */}
-            <div className={styles.sysBlock}>
+            {/* 思考推理强度（全局） */}
+            <div className={`${styles.sysBlock} ${styles.sysBlockWide}`}>
               <div className={styles.sysBlockHead}>
-                <FolderOpenOutlined className={styles.sysBlockIcon} />
-                <span className={styles.sysBlockLabel}>下载保存位置</span>
+                <ThunderboltOutlined className={styles.sysBlockIcon} />
+                <span className={styles.sysBlockLabel}>思考推理强度</span>
+                <span className={styles.sysBlockVal}>{REASONING_LEVELS.find(l => l.value === thinkingMode)?.label || thinkingMode}</span>
               </div>
-              <div className={styles.sysDlRow}>
-                <Input value={downloadPath||'未设置'} readOnly className={styles.sysDlInput} />
-                <Button icon={<FolderOpenOutlined />} onClick={handleDownload} type="primary" size="small">{downloadPath?'更换':'选择'}</Button>
-              </div>
-              <p className={styles.sysBlockHint}>{downloadPath?`✅ 视频保存到「${downloadPath}」`:'⚠️ 使用浏览器默认下载目录'}</p>
+              <GlassChoiceGroup label="思考推理强度" value={thinkingMode} className={styles.reasoningLevels}>
+                {REASONING_LEVELS.map(l => (
+                  <GlassControl key={l.value} aria-pressed={thinkingMode === l.value}
+                    onClick={() => handleThinkingMode(l.value)}>
+                    {l.value === 'off' ? '不设置' : l.value}
+                  </GlassControl>
+                ))}
+              </GlassChoiceGroup>
+              <p className={styles.sysBlockHint}>
+                全局作用于所有文本模型：所选强度会按每个模型自己的协议自动写入对应参数（如 reasoning_effort、thinking budget），最强为 max。支持推理的模型即用所选强度，不支持推理的普通对话模型不会发送任何推理参数。{REASONING_LEVELS.find(l => l.value === thinkingMode)?.description}
+              </p>
             </div>
-            {/* 更新 */}
-            {isTauri && (
-              <div className={styles.sysBlock}>
-                <div className={styles.sysBlockHead}>
-                  <CloudDownloadOutlined className={styles.sysBlockIcon} />
-                  <span className={styles.sysBlockLabel}>软件更新</span>
-                  <span className={styles.sysBlockVer}>v{appVersion}</span>
-                </div>
-                <div className={styles.sysUpdRow}>
-                  <Button icon={<ReloadOutlined />} onClick={handleCheck} loading={updateChecking} size="small" block>检查更新</Button>
-                </div>
-                {updateStatus.state==='available'&&<div className={styles.sysUpdAvail}><span className={styles.sysUpdNew}>v{updateStatus.version}</span>{updateStatus.body&&<div className={styles.sysUpdBody}>{updateStatus.body.slice(0,200)}</div>}<Button type="primary" icon={<CloudDownloadOutlined />} onClick={handleDownloadUpd} size="small" block>下载并安装</Button></div>}
-                {updateStatus.state==='downloading'&&<div className={styles.sysUpdDl}><span>下载中...</span><Progress percent={updateStatus.progress} size="small" /></div>}
-                {updateStatus.state==='ready'&&<div className={styles.sysUpdReady}>下载完成，即将重启...</div>}
-                {updateStatus.state==='up-to-date'&&!updateChecking&&<div className={styles.sysUpdOk}>✅ 已是最新版本</div>}
-                {updateStatus.state==='error'&&<div className={styles.sysUpdErr}>{updateStatus.message}</div>}
-              </div>
-            )}
+            <p className={styles.sysBlockHint}>
+              下载位置已改为按工作台独立保存：进入工作台后点击右上角文件夹图标，即可设置该工作台自己的下载目录，工作台之间互不影响。
+            </p>
           </div>
           <div className={styles.sysModalFooter}>
             <Button type="primary" onClick={() => setSysOpen(false)}>完成</Button>
@@ -374,25 +417,11 @@ const Settings: React.FC = () => {
               <label className={styles.editL}>模型</label>
               <div className={styles.editModelZone}>
                 {editModels.length===0?<span className={styles.noModels}>暂无模型，可拉取或手动添加</span>
-                :<div className={styles.tagWrap}>{editModels.map(m=><Tag key={m.id} color={CAT_COLOR[m.category]} closable onClose={()=>setEditModels(p=>p.filter(x=>x.id!==m.id))} className={styles.modelTag}>{m.id}</Tag>)}</div>}
+                :<div className={styles.tagWrap}>{editModels.map(m=><Tag key={m.id} style={{ background: CAT_BG[m.category], borderColor: CAT_BORDER[m.category], color: 'var(--ink)' }} closable onClose={()=>setEditModels(p=>p.filter(x=>x.id!==m.id))} className={styles.modelTag}>{m.name || m.id}</Tag>)}</div>}
               </div>
-              <div className={styles.manualModelBox}>
-                <TextArea
-                  value={manualModelText}
-                  onChange={e=>setManualModelText(e.target.value)}
-                  placeholder="手动输入模型ID，支持逗号、空格或换行分隔，如：deepseek-chat, nano-banana-2-4k, sora-2"
-                  autoSize={{ minRows: 2, maxRows: 4 }}
-                  onPressEnter={e=>{
-                    if ((e.ctrlKey || e.metaKey) && manualModelText.trim()) {
-                      e.preventDefault();
-                      addManualModels();
-                    }
-                  }}
-                />
-                <div className={styles.manualModelActions}>
-                  <span className={styles.manualModelHint}>拉取模型受浏览器跨域限制时，可在这里手动添加。</span>
-                  <Button size="small" onClick={addManualModels} disabled={!manualModelText.trim()}>添加模型</Button>
-                </div>
+              <div className={styles.manualModelRow}>
+                <span className={styles.manualModelHint}>拉取模型受跨域限制时，可手动添加自定义模型</span>
+                <Button size="small" icon={<PlusOutlined />} onClick={openAddModel} className={styles.addModelBtn}>添加模型</Button>
               </div>
             </div>
             <div className={styles.editBtnRow}>
@@ -404,6 +433,40 @@ const Settings: React.FC = () => {
                 {testResult.success?<CheckCircleOutlined/>:<CloseCircleOutlined/>}<pre>{testResult.message}</pre>
               </div>
             )}
+
+            {/* 协议兼容：为该平台指定统一的调用协议，留「自动」则按模型智能识别 */}
+            <div className={styles.editF} style={{ marginTop: 4 }}>
+              <label className={styles.editL}>协议兼容（可选，留空自动识别）</label>
+              <p className={styles.protocolHint}>
+                同一平台的模型族不同，请求协议也可能不同。若某个平台用默认方式调用不成功，可在这里显式指定它的确切协议，生成时按此协议调用，兼容更准确。
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                <Select
+                  label="图像协议" size="large"
+                  style={{ flex: '1 1 46%', minWidth: 220 }}
+                  value={editProtocol.imageProtocol || 'auto'}
+                  onChange={(v) => setEditProtocol(p => ({ ...p, imageProtocol: v }))}
+                  options={[{ label: '图像协议：自动识别（推荐）', value: 'auto' },
+                    ...ALL_IMAGE_PROTOCOLS.map(p => ({ label: '图像：' + getImageProtocolLabel(p), value: p }))]}
+                />
+                <Select
+                  label="文本推理协议" size="large"
+                  style={{ flex: '1 1 46%', minWidth: 220 }}
+                  value={editProtocol.textProtocol || 'auto'}
+                  onChange={(v) => setEditProtocol(p => ({ ...p, textProtocol: v }))}
+                  options={[{ label: '文本推理协议：自动识别（推荐）', value: 'auto' },
+                    ...REASONING_PROTOCOLS.map(p => ({ label: '文本：' + p.label, value: p.value }))]}
+                />
+                <Select
+                  label="图生图方式" size="large"
+                  style={{ flex: '1 1 46%', minWidth: 220 }}
+                  value={editProtocol.i2iMode || 'auto'}
+                  onChange={(v) => setEditProtocol(p => ({ ...p, i2iMode: v }))}
+                  options={[{ label: '图生图方式：自动识别（推荐）', value: 'auto' },
+                    ...(Object.keys(I2I_MODE_LABELS) as I2IMode[]).filter(k => k !== 'auto').map(k => ({ label: '图生图：' + I2I_MODE_LABELS[k], value: k }))]}
+                />
+              </div>
+            </div>
           </div>
           <div className={styles.editModalFooter}>
             <Button onClick={()=>setEditOpen(false)}>取消</Button>
@@ -445,7 +508,7 @@ const Settings: React.FC = () => {
               if(models.length===0)return null;
               const allSel=models.every(m=>selectedIds.has(m.id));
               return (
-                <div key={cat} className={styles.modelCat} style={{background:CAT_BG[cat],borderColor:CAT_BORDER[cat]}}>
+                <div key={cat} className={styles.modelCat} style={{ '--tone': CAT_COLOR[cat] } as React.CSSProperties}>
                   <div className={styles.modelCatHead}>
                     <span className={styles.modelCatEmoji}>{CAT_ICON[cat]}</span>
                     <span className={styles.modelCatName}>{MODEL_CATEGORY_LABELS[cat]}</span>
@@ -457,7 +520,16 @@ const Settings: React.FC = () => {
                     {models.map(m=>{const sel=selectedIds.has(m.id);return(
                       <label key={m.id} className={`${styles.modelCheck} ${sel?styles.modelCheckOn:''}`}>
                         <Checkbox checked={sel} onChange={e=>toggleModel(m.id,e.target.checked)} />
-                        <span className={styles.modelCheckName}>{m.id}</span>
+                        <span className={styles.modelCheckName}>
+                          {displayNameOf(m.id)}
+                        </span>
+                        <Tooltip title="自定义显示名称（不修改模型 ID）">
+                          <button
+                            type="button"
+                            className={styles.modelRenameBtn}
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openRenameModel(m.id); }}
+                          ><EditOutlined /></button>
+                        </Tooltip>
                         {sel&&<CheckOutlined className={styles.modelCheckMark} />}
                       </label>
                     )})}
@@ -472,6 +544,47 @@ const Settings: React.FC = () => {
         <div className={styles.modelBottomBar}>
           <Button onClick={()=>setModelOpen(false)}>取消</Button>
           <Button type="primary" onClick={confirmModels} disabled={selectedIds.size===0}>确认选择（{selectedIds.size}）</Button>
+        </div>
+      </Modal>
+
+      {/* ======== 重命名模型（仅显示名） ======== */}
+      <Modal
+        title={null}
+        open={!!renameTargetId}
+        onCancel={() => setRenameTargetId(null)}
+        footer={null}
+        centered
+        width={460}
+        zIndex={1200}
+        className={styles.addModelModal}
+      >
+        <div className={styles.addModelHead}>
+          <div className={styles.addModelIcon}><EditOutlined /></div>
+          <div className={styles.addModelText}>
+            <div className={styles.addModelTitle}>修改模型显示名称</div>
+            <div className={styles.addModelSub}>只修改软件里显示的名字，模型 ID 保持不变，不影响接口调用</div>
+          </div>
+        </div>
+        <div className={styles.addModelBody}>
+          <div className={styles.addModelField}>
+            <label className={styles.addModelLabel}>模型 ID（不可修改）</label>
+            <Input value={renameTargetId || ''} readOnly disabled />
+          </div>
+          <div className={styles.addModelField}>
+            <label className={styles.addModelLabel}>显示名称</label>
+            <Input
+              value={renameDraft}
+              onChange={e => setRenameDraft(e.target.value)}
+              placeholder="例如：GPT Image 2.5（留空则显示模型 ID）"
+              onPressEnter={saveRenameModel}
+              autoFocus
+            />
+            <span className={styles.addModelHint}>仅影响界面展示，调用时仍使用上面的模型 ID</span>
+          </div>
+        </div>
+        <div className={styles.addModelFooter}>
+          <Button onClick={() => setRenameTargetId(null)} className={styles.addModelGhost}>取消</Button>
+          <Button type="primary" onClick={saveRenameModel} className={styles.addModelPrimary}>保存</Button>
         </div>
       </Modal>
 
@@ -505,7 +618,55 @@ const Settings: React.FC = () => {
           </div>
         </div>
       </Modal>
-    </div>
+
+      {/* ======== 图像/文本能力：全部自动识别，无需手动校准 ======== */}
+
+      {/* 添加自定义模型 */}
+      <Modal
+        title={null}
+        open={addModelOpen}
+        onCancel={() => setAddModelOpen(false)}
+        footer={null}
+        centered
+        width={460}
+        zIndex={1100}
+        className={styles.addModelModal}
+      >
+        <div className={styles.addModelHead}>
+          <div className={styles.addModelIcon}><PlusOutlined /></div>
+          <div className={styles.addModelText}>
+            <div className={styles.addModelTitle}>添加自定义模型</div>
+            <div className={styles.addModelSub}>填写模型 ID 与显示名称，保存后即可在生成时选择</div>
+          </div>
+        </div>
+        <div className={styles.addModelBody}>
+          <div className={styles.addModelField}>
+            <label className={styles.addModelLabel}>模型 ID<span className={styles.addModelRequired}>*</span></label>
+            <Input
+              value={newModelId}
+              onChange={e => setNewModelId(e.target.value)}
+              placeholder="如：deepseek-chat、seedream-4、sora-2"
+              onPressEnter={submitAddModel}
+            />
+            <span className={styles.addModelHint}>服务商接口中的模型标识，必须与接口一致</span>
+          </div>
+          <div className={styles.addModelField}>
+            <label className={styles.addModelLabel}>模型名称</label>
+            <Input
+              value={newModelName}
+              onChange={e => setNewModelName(e.target.value)}
+              placeholder="如：DeepSeek 对话模型（留空则使用模型 ID）"
+              onPressEnter={submitAddModel}
+            />
+            <span className={styles.addModelHint}>显示在模型选择列表中的名称，便于辨认</span>
+          </div>
+        </div>
+        <div className={styles.addModelFooter}>
+          <Button onClick={() => setAddModelOpen(false)} className={styles.addModelGhost}>取消</Button>
+          <Button type="primary" onClick={submitAddModel} className={styles.addModelPrimary}>确认添加</Button>
+        </div>
+      </Modal>
+    </LibraryPage>
   );
 };
 

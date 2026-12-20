@@ -3,7 +3,8 @@
  * 可复用于 PromptTemplates 页面和 SceneCard 工作台
  */
 import * as React from 'react';
-import { Modal, Button, Input } from 'antd';
+import { Modal, Input } from 'antd';
+import { Button } from './LiquidGlass';
 
 const { TextArea } = Input;
 
@@ -34,12 +35,12 @@ const FullscreenPromptEditor: React.FC<FullscreenPromptEditorProps> = ({
       width="90vw"
       centered
       zIndex={1050}
-      style={{ zIndex: 1050 }}
-      maskStyle={{ zIndex: 1049 }}
       styles={{
         content: {
-          background: 'var(--body-bg)',
-          borderRadius: 12,
+          background: 'var(--glass-surface-strong)',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--r-2xl)',
+          boxShadow: 'var(--glass-edge-strong), var(--glass-edge-bottom), var(--glass-inner), var(--depth-3)',
           padding: 0,
           overflow: 'hidden',
         },
@@ -58,7 +59,8 @@ const FullscreenPromptEditor: React.FC<FullscreenPromptEditorProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '14px 20px',
-          borderBottom: '1px solid var(--panel-border, rgba(255,255,255,0.06))',
+          background: 'var(--fill-tertiary)',
+          borderBottom: '1px solid var(--line)',
           flexShrink: 0,
         }}
       >
@@ -66,7 +68,7 @@ const FullscreenPromptEditor: React.FC<FullscreenPromptEditorProps> = ({
           style={{
             fontSize: 14,
             fontWeight: 600,
-            color: 'var(--text-secondary)',
+            color: 'var(--fg-secondary)',
             letterSpacing: 0.5,
           }}
         >
@@ -89,7 +91,7 @@ const FullscreenPromptEditor: React.FC<FullscreenPromptEditorProps> = ({
           lineHeight: 1.85,
           background: 'transparent',
           border: 'none',
-          color: 'var(--body-color)',
+          color: 'var(--fg)',
           resize: 'none',
           borderRadius: 0,
           outline: 'none',

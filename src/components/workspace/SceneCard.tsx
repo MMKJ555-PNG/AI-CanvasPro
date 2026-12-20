@@ -1,6 +1,8 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { Input, Button, Checkbox, Modal, Spin, Progress, Upload } from 'antd';
+import { fetch } from '../../utils/httpClient';
+import { Input, Checkbox, Modal, Spin, Progress, Upload } from 'antd';
+import { Button, LensTabs } from '../common/LiquidGlass';
 import { appMessage as message, appModal } from '../../utils/antdApp';
 import { RedoOutlined, DeleteOutlined, DragOutlined, PlusOutlined, ThunderboltOutlined, DownloadOutlined, UploadOutlined, ClearOutlined, ExpandOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { LazyImage, LazyVideoThumbnail, FullscreenPromptEditor } from '../common';
@@ -8,8 +10,9 @@ import PromptInput, { type PromptInputRef } from './PromptInput';
 import { useRecoilValue } from 'recoil';
 import { characterListState } from '../../store/projectStore';
 import { aiService } from '../../services/aiService';
-import { preloadImage, convertToBase64ForStorage, saveImageToLocalFile } from '../../utils/imageUtils';
-import { downloadToDir } from '../../utils/downloadHelper';
+import { preloadImage, convertToBase64ForStorage } from '../../utils/imageUtils';
+import { saveImageToLocal, notifySaveResult } from '../../utils/saveImageLocal';
+import { saveBlobToDefaultDownloads } from '../../services/downloadCenter';
 import { saveUrlAsBlob } from '../../services/database';
 import { Scene, Style, GenerationMode, Character, GenerationTask, PromptTemplate } from '../../types';
 import styles from './SceneCard.module.css';
@@ -1083,13 +1086,12 @@ const SceneCardComponent: React.FC<SceneCardProps> = ({
       const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
       const fileName = `${sceneNum}.${videoNum}_${timestamp}.mp4`;
       
-      // 使用下载助手（自动处理自定义目录和回退逻辑）
-      await downloadToDir(
-        blob,
-        fileName,
-        (path) => message.success({ content: `视频已保存: ${fileName}`, key: 'download' }),
-        () => message.success({ content: `视频下载成功: ${fileName}`, key: 'download' })
-      );
+      // 保存到系统下载目录（工作台页面内的下载入口由 Workspace 统一走工作台目录）
+      const savedPath = await saveBlobToDefaultDownloads(blob, fileName);
+      message.success({
+        content: savedPath && savedPath !== fileName ? `视频已保存: ${savedPath}` : `视频下载成功: ${fileName}`,
+        key: 'download',
+      });
     } catch (err) {
       console.error('下载视频失败:', err);
       message.error({ content: '下载失败，请重试', key: 'download' });
@@ -1182,6 +1184,7 @@ const SceneCardComponent: React.FC<SceneCardProps> = ({
               return (
                 <div 
                   key={char.id} 
+                  data-choice-tile={!!isActive}
                   className={`${styles.characterMiniCard} ${isActive ? styles.characterActive : styles.characterInactive}`}
                   onClick={(e) => {
                     e.stopPropagation(); // 阻止事件冒泡
@@ -1258,20 +1261,8 @@ const SceneCardComponent: React.FC<SceneCardProps> = ({
             <div className={styles.contentBlock}>
               <div className={styles.blockHeader}>
                 <div className={styles.blockLabel}>分镜内容：</div>
-                <div className={styles.promptModeCards}>
-                  <div
-                    className={`${styles.promptModeCard} ${promptMode === 'image' ? styles.promptModeCardActive : ''}`}
-                    onClick={() => setPromptMode('image')}
-                  >
-                    图片提示词
-                  </div>
-                  <div
-                    className={`${styles.promptModeCard} ${promptMode === 'video' ? styles.promptModeCardActive : ''}`}
-                    onClick={() => setPromptMode('video')}
-                  >
-                    视频提示词
-                  </div>
-                </div>
+                <LensTabs label="提示词类型" value={promptMode} onChange={v => setPromptMode(v as typeof promptMode)}
+                  options={[{ value: 'image', label: '图片提示词' }, { value: 'video', label: '视频提示词' }]} />
             </div>
             <PromptInput
               ref={promptInputRef}
@@ -1599,14 +1590,19 @@ const SceneCardComponent: React.FC<SceneCardProps> = ({
                 type="primary"
                 icon={<DownloadOutlined />}
                 onClick={async () => {
-                  if (scene.images.keyFrame) {
-                    try {
-                      await saveImageToLocalFile(scene.images.keyFrame, `分镜${index + 1}_${Date.now()}`);
-                      message.success('图片已保存到本地');
-                    } catch (err) {
-                      message.error('保存失败');
-                      console.error(err);
-                    }
+                  if (!scene.images.keyFrame) {
+                    message.warning('当前还没有画面，先生成再保存');
+                    return;
+                  }
+                  const key = 'scene-card-save';
+                  message.loading({ content: '正在保存图片...', key });
+                  try {
+                    const result = await saveImageToLocal(scene.images.keyFrame, `分镜${index + 1}_${Date.now()}.png`);
+                    message.destroy(key);
+                    notifySaveResult(result);
+                  } catch (err: any) {
+                    message.error({ content: '保存失败：' + (err?.message || '请重试'), key });
+                    console.error(err);
                   }
                 }}
                 disabled={!scene.images.keyFrame}

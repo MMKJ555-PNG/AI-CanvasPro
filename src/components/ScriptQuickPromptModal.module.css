@@ -1,0 +1,124 @@
+/* ============================================================
+   创作脚本弹窗「快速提示词」编辑弹窗 — 液态玻璃
+   ============================================================ */
+
+.modal :global(.ant-modal-content) {
+  border-radius: var(--r-2xl) !important;
+  overflow: hidden;
+  padding: 0 !important;
+  background: var(--glass-surface-strong) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow:
+    var(--glass-edge-strong),
+    var(--glass-edge-bottom),
+    var(--glass-inner),
+    var(--depth-3) !important;
+}
+.modal :global(.ant-modal-header) { display: none !important; }
+.modal :global(.ant-modal-body) { padding: 0 !important; }
+.modal :global(.ant-modal-close) {
+  top: 16px !important;
+  right: 16px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-tertiary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+}
+
+.head {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  padding: 20px 56px 16px 24px;
+  background: var(--fill-tertiary);
+  border-bottom: 1px solid var(--line);
+}
+.head::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--glass-sheen);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.head > * { position: relative; z-index: 1; }
+.headIcon {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; flex-shrink: 0;
+  border-radius: var(--r-md);
+  background: var(--action);
+  color: var(--action-ink); font-size: 16px;
+  box-shadow: var(--action-shadow);
+}
+.headText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.headTitle { font-size: 17px; font-weight: var(--fw-semibold); letter-spacing: -0.02em; color: var(--fg); }
+.headSub { font-size: 12px; line-height: 1.6; color: var(--fg-tertiary); }
+.modeTag {
+  margin-left: auto; flex-shrink: 0;
+  display: inline-flex; align-items: center;
+  height: 22px; padding: 0 10px;
+  border-radius: var(--r-full);
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge);
+  color: var(--fg-tertiary);
+  font-size: 11px; font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+.modeTagCustom { background: var(--action); border-color: var(--action-line); color: var(--action-ink); box-shadow: var(--action-shadow); }
+
+.body { padding: 18px 24px 6px; display: flex; flex-direction: column; gap: 10px; }
+.textarea :global(textarea),
+textarea.textarea {
+  background: var(--glass-panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-md) !important;
+  color: var(--fg) !important;
+  font-size: 13px !important;
+  line-height: 1.8 !important;
+  padding: 14px 16px !important;
+  box-shadow: var(--depth-inset) !important;
+  resize: none;
+}
+.textarea :global(textarea):hover,
+textarea.textarea:hover { border-color: var(--line-strong); }
+.textarea :global(textarea):focus,
+textarea.textarea:focus {
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--depth-inset), var(--ui-focus-ring) !important;
+}
+.textarea :global(textarea)::placeholder,
+textarea.textarea::placeholder { color: var(--fg-quaternary) !important; }
+
+.metaRow { display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+.count { font-size: 11.5px; color: var(--fg-tertiary); white-space: nowrap; }
+.tip { font-size: 11.5px; color: var(--fg-quaternary); line-height: 1.6; }
+
+.foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  background: var(--fill-tertiary);
+}
+.spacer { flex: 1; }
+.ghostBtn {
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-secondary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease) !important;
+}
+.ghostBtn:not(:disabled):hover {
+  border-color: var(--line-strong) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--glass-edge), var(--depth-2) !important;
+}
+.primaryBtn {
+  border-radius: var(--r-full) !important;
+  font-weight: var(--fw-medium) !important;
+}

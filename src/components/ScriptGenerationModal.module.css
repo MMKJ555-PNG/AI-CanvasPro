@@ -1,0 +1,86 @@
+.title, .row, .actions, .stats, .card header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.title { font-size: 18px; color: var(--fg); }
+.title span:last-child:not(:first-child) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-size: 14px;
+  font-weight: 400;
+}
+.meta, .note, .details, .switch, .stats {
+  color: var(--fg-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.meta { margin: 4px 0 12px; }
+.row { justify-content: space-between; flex-wrap: wrap; margin-top: 12px; }
+.stats { font-variant-numeric: tabular-nums; gap: 6px; }
+.stage { position: relative; margin: 14px 0 10px; }
+.viewport {
+  height: clamp(170px, min(50vh, 100vh - 344px), 540px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--depth-inset);
+  border-radius: var(--r-lg);
+  padding: 14px;
+  color: var(--fg);
+}
+.viewport pre, .card {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.viewport pre { font: 13px/1.7 var(--ui-mono); }
+.card {
+  composes: inset from './layout/CardFinish.module.css';
+  padding: 16px 20px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 152px;
+}
+.card + .card { margin-top: 12px; }
+.card header { font-size: 12px; font-weight: var(--fw-semibold); flex-wrap: wrap; }
+.card header span { color: var(--fg-secondary); font-weight: 400; }
+.card h4 { margin: 6px 0 0; font-size: 15px; color: var(--fg); font-weight: var(--fw-semibold); }
+.card p { margin: 5px 0 0; color: var(--fg-secondary); }
+.card blockquote { margin: 12px 0 2px; padding-left: 12px; border-left: 2px solid var(--fg-tertiary); }
+.empty {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: var(--fg-secondary);
+}
+.empty > span { font-size: 26px; }
+.follow { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); box-shadow: var(--depth-2); }
+.error { color: var(--danger); font-size: 13px; overflow-wrap: anywhere; max-height: 12vh; overflow: auto; }
+.details summary { cursor: pointer; }
+.details div { white-space: pre-wrap; padding: 8px; max-height: 130px; overflow: auto; }
+.details strong { display: block; margin-top: 6px; }
+.switch :global(.studio-switch) { display: flex; width: fit-content; margin-bottom: 3px; }
+.compareViewport {
+  composes: viewport;
+  height: clamp(180px, min(38vh, 100vh - 385px), 420px);
+}
+.modal .row :global(.ant-btn-default:not(:disabled):not(.ant-btn-dangerous)),
+.modal .row :global(.ant-btn-text:not(:disabled)) { color: var(--fg) !important; }
+.modal .card p { margin-top: 5px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pair .card { margin: 0; }
+@media (max-width: 620px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .viewport { height: 38vh; padding: 8px; }
+  .card { padding: 12px; }
+  .actions { flex-wrap: wrap; }
+}

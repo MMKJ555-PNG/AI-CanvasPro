@@ -1,0 +1,153 @@
+.card {
+  --glass-card-shadow: none;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 25px;
+  background: var(--glass-panel);
+  box-shadow: 0 0 0 1px var(--line-subtle), 0 3px 6px #22325a09, 0 11px 26px #243a6410;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 224px;
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 1px 2px 3px #ffffff52, inset -1px -2px 3px #ffffff29;
+}
+
+.open, .tools button, .copy {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.open {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  text-align: left;
+}
+
+.card:has(.open:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.open:focus-visible { outline: none; }
+.card :global(.studio-pane) { overflow: clip; }
+
+.tools, .copy {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-full);
+  color: var(--quiet);
+}
+.tools { top: 17px; right: 13px; gap: 2px; }
+.tools button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+.copy, .card:not([data-kind='prompt']) .tools {
+  background: var(--glass-panel);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 2px #fff5, 0 1px 5px #15265017;
+  backdrop-filter: var(--blur-regular);
+}
+.copy {
+  right: 16px;
+  bottom: 15px;
+  gap: 6px;
+  height: 31px;
+  padding-inline: 12px;
+  font-size: 12px;
+  font-weight: var(--fw-medium);
+}
+.copy :global(.anticon) { font-size: 14px; }
+.card:not([data-kind='prompt']) .tools {
+  top: 13px;
+  padding: 2px;
+  color: white;
+  background: rgb(20 26 42 / 52%);
+  box-shadow: inset 0 0 0 1px #ffffff47, inset 0 1px 2px #ffffff45, 0 2px 8px #10152d1a;
+}
+.tools button:is(:hover, :focus-visible), .copy:hover {
+  background: var(--glass-thick);
+  color: var(--selected-ink);
+}
+.tools .remove:is(:hover, :focus-visible) { background: var(--danger-tint); color: var(--danger); }
+
+@media (hover: hover) and (pointer: fine) {
+  .card:not([data-kind='prompt']):not(:hover, :focus-within, :has(:global(.ant-popover-open))) .tools {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+  .tools, .tools button, .copy { transition: opacity .2s, color .2s, background-color .2s, transform .2s var(--ease); }
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 1px var(--line-subtle), 0 5px 10px #1526500a, 0 16px 30px var(--shadow-color);
+  }
+  .card:has(.open:active) { transform: scale(.985); }
+  .tools button:active, .copy:active { transform: scale(.94); }
+}
+:global(.dark) .card { box-shadow: 0 0 0 1px #ffffff0d, 0 7px 20px #0003; }
+:global(.dark) .card::after { opacity: .56; }
+
+.referenceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 192px), 1fr));
+  gap: 20px;
+}
+.reference { aspect-ratio: 1; }
+.reference[data-kind='character'] { aspect-ratio: 4 / 5; }
+.reference .open { justify-content: flex-end; padding: 9px; }
+.art, .placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.placeholder {
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  padding-bottom: 48px;
+  background: linear-gradient(135deg, var(--glass-panel), color-mix(in srgb, var(--tone) 18%, var(--panel)));
+}
+.placeholder > span:last-child { scale: 1.35; }
+.caption {
+  composes: caption from './CardFinish.module.css';
+  min-height: 47px;
+  padding: 10px 14px;
+  border-radius: 16px;
+}
+.caption :global(.anticon) { font-size: 16px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .art { transition: transform .52s var(--ease-out); }
+  .reference:hover .art { transform: scale(1.04); }
+}
+@media (max-width: 520px) {
+  .referenceGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .reference .open { padding: 6px; }
+  .caption { min-height: 38px; gap: 6px; padding: 6px 10px; }
+  .placeholder > span:last-child { scale: 1; }
+}

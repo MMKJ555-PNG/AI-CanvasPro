@@ -1,0 +1,482 @@
+﻿/* 豆包配置弹窗（升级版视觉） */
+.modal :global(.ant-modal-content) {
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--ui-focus-ring);
+}
+
+/* ===== 头部 ===== */
+.head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 60px 18px 24px;
+  background:
+    var(--glass-refract);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-line), transparent);
+}
+
+.headIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--accent-tint-strong), var(--accent-tint));
+  border: 1px solid var(--accent-line);
+  font-size: 19px;
+  box-shadow: var(--depth-2);
+}
+
+.headTitle {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--fg);
+  line-height: 1.3;
+}
+
+.headSub {
+  font-size: 12px;
+  color: var(--fg-tertiary);
+  margin-top: 3px;
+}
+
+.headSwitch {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-subtle);
+  background: var(--glass-thin);
+}
+
+.switchLabel {
+  font-size: 12px;
+  color: var(--fg-secondary);
+}
+
+/* ===== 主体 ===== */
+.body {
+  max-height: min(66vh, 580px);
+  overflow-y: auto;
+  padding: 16px 20px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section {
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line-subtle);
+  background: linear-gradient(180deg, var(--fill-secondary), transparent);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  margin-bottom: 12px;
+}
+
+.sectionDot {
+  width: 3px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--progress-ink);
+}
+
+.help {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--fg-quaternary);
+  cursor: help;
+  text-decoration: underline dotted;
+}
+
+/* ===== 多开账号：列表式卡片 ===== */
+.accountGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.accountEmpty {
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  font-size: 12.5px;
+  color: var(--fg-tertiary);
+  text-align: center;
+  background: var(--fill-tertiary);
+}
+
+.accountCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line-subtle);
+  background: linear-gradient(90deg, var(--fill-secondary), var(--fill-tertiary));
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.accountCard:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-line);
+  box-shadow: var(--depth-2);
+}
+
+.accountCardActive {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent-tint), var(--fill-tertiary));
+  box-shadow: 0 0 0 1px var(--accent-line) inset;
+}
+
+.accountCardBody {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.accountAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--glass-surface);
+  box-shadow: var(--depth-1);
+}
+
+.accountCardHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.accountDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-quaternary);
+  flex-shrink: 0;
+}
+
+.accountDotOn {
+  background: var(--success);
+  box-shadow: var(--ui-focus-ring);
+}
+
+.accountCardName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accountBadge {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-tint-strong);
+  border: 1px solid var(--accent-line);
+}
+
+.accountCardState {
+  font-size: 11.5px;
+  color: var(--fg-quaternary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accountCardQuota {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fg-secondary);
+  background: var(--fill);
+  border: 1px solid var(--line-subtle);
+  border-radius: 8px;
+  padding: 3px 7px;
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.accountCardActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+}
+
+.accountCardActions :global(.ant-btn) {
+  border-radius: 8px;
+}
+/* ===== 表单 ===== */
+.textarea {
+  border-radius: 12px !important;
+  font-size: 12px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.hint {
+  margin-top: 7px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--fg-tertiary);
+}
+
+.btnRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btnRow :global(.ant-btn) {
+  border-radius: 9px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--fg-secondary);
+}
+
+.select {
+  width: 100%;
+}
+
+.select :global(.ant-select-selector),
+.select:global(.ant-input-number) {
+  border-radius: 10px !important;
+}
+
+.fieldHint {
+  font-size: 11px;
+  color: var(--fg-quaternary);
+}
+
+.code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fill);
+  border: 1px solid var(--line-subtle);
+  color: var(--fg-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+/* ===== 探测结果 ===== */
+.probeList {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.probeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-subtle);
+  background: var(--fill-tertiary);
+  font-size: 12px;
+}
+
+.probeModel {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--fg-secondary);
+  min-width: 150px;
+}
+
+.probeDetail {
+  color: var(--fg-quaternary);
+  font-size: 11.5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 高级 ===== */
+.collapseLabel {
+  font-size: 12.5px;
+  color: var(--fg-secondary);
+}
+
+.overrideList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.overrideRow {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.overrideName {
+  font-size: 12px;
+  color: var(--fg-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== 底部 ===== */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line-subtle);
+  background: linear-gradient(0deg, var(--fill-tertiary), transparent);
+}
+
+.footer :global(.ant-btn) {
+  border-radius: 10px;
+  min-width: 84px;
+}
+
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.modal :global(.ant-modal-content) {
+  background: var(--glass-surface-strong) !important;
+  padding: 0 !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-2xl) !important;
+  box-shadow:
+    var(--glass-edge-strong),
+    var(--glass-edge-bottom),
+    var(--glass-inner),
+    var(--depth-3) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.modal :global(.ant-modal-close) {
+  top: 14px !important;
+  right: 14px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-tertiary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+}
+.head {
+  background: var(--fill-tertiary) !important;
+  border-bottom: 1px solid var(--line) !important;
+}
+.head::after { display: none; }
+.headIcon {
+  color: var(--action-ink);
+  background: var(--action);
+  border: 1px solid var(--action-line);
+  box-shadow: var(--action-shadow);
+}
+.headSwitch {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge);
+}
+.section {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.accountCard {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.accountCard:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.accountCardActive :is(.accountCardName, .accountBadge, .accountAvatar) { color: var(--selected-ink); }
+.accountCardActive :is(.accountBadge, .accountAvatar) { background: var(--panel); }
+.accountAvatar {
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge);
+}
+.accountCardQuota {
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+}
+.select :global(.ant-select-selector),
+.modal :global(input.ant-input),
+.modal :global(textarea.ant-input) {
+  background: var(--glass-panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-md) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--depth-inset) !important;
+}
+.select :global(.ant-select-focused .ant-select-selector),
+.modal :global(input.ant-input:focus),
+.modal :global(textarea.ant-input:focus) {
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--depth-inset), var(--ui-focus-ring) !important;
+}
+.footer {
+  border-top: 1px solid var(--line);
+  background: var(--fill-tertiary);
+}
+.footer :global(.ant-btn) { border-radius: var(--r-full); }

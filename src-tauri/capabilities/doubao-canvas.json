@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "doubao-canvas-remote",
+  "description": "允许豆包画布窗口（远程页面）通过 IPC 回传画布结果",
+  "windows": ["doubao-canvas"],
+  "remote": {
+    "urls": ["https://www.doubao.com/*", "https://*.doubao.com/*"]
+  },
+  "permissions": ["core:default"]
+}

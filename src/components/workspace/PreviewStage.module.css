@@ -1,0 +1,556 @@
+/* ============================================================
+   预览舞台：成片播放 + 生成中分步流程动画
+   ============================================================ */
+
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* ---------------- 成片预览 ---------------- */
+.viewer {
+  position: absolute;
+  inset: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.media {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 13px;
+  background: transparent;
+  outline: none;
+  transform: translateZ(0);
+}
+
+.video {
+  background: var(--media-glass);
+  box-shadow: var(--depth-3);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  box-shadow: var(--depth-3);
+}
+
+.clickable { cursor: zoom-in; }
+
+.mediaTag {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+  background: var(--media-glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: none;
+}
+.mediaTag :global(.anticon) { font-size: 11px; }
+
+.mediaError {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 13px;
+  text-align: center;
+  padding: 18px 24px;
+  background:
+    var(--glass-refract);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.mediaErrorTitle { font-size: 12.5px; color: var(--fg); font-weight: 600; }
+.mediaErrorHint { font-size: 11px; color: var(--fg-tertiary); max-width: 320px; line-height: 1.6; }
+.mediaErrorActions { display: flex; gap: 8px; }
+
+.retryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--fg);
+  cursor: pointer;
+  background: var(--glass-surface);
+  border: 1px solid var(--accent-line);
+  box-shadow: var(--depth-2);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.retryBtn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.retryBtn:active { transform: translateY(0); }
+
+/* ---------------- 空状态 ---------------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+  max-width: 360px;
+}
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  font-size: 22px;
+  color: var(--fg-tertiary);
+  background: var(--fill-tertiary);
+  border: 1px dashed var(--line-strong);
+}
+.emptyIconError { color: var(--warning); border-color: var(--danger-line); background: var(--danger-tint); }
+.emptyTitle { font-size: 13px; font-weight: 600; color: var(--fg-secondary); }
+.emptyDesc { font-size: 11.5px; color: var(--fg-quaternary); line-height: 1.65; }
+
+/* ============================================================
+   生成中：分步流程动画
+   ============================================================ */
+.flow {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: 26px 30px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 极光背景：缓慢漂移的柔光，给"正在生成"以生命感 */
+.aurora {
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    var(--glass-refract);
+  filter: blur(18px);
+  animation: auroraDrift 14s ease-in-out infinite alternate;
+}
+
+.flowGrid {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-width: 0;
+}
+
+/* 进度 orb */
+.orbWrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: 104px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.orbHalo {
+  position: absolute;
+  inset: -16px;
+  border-radius: 999px;
+  background: var(--glass-surface);
+  filter: blur(16px);
+  opacity: 0.38;
+}
+.orbRing {
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+  border: 1px dashed var(--line-strong);
+  animation: spin 16s linear infinite reverse;
+}
+.orbProgress {
+  position: relative;
+  z-index: 1;
+  filter: none;
+}
+.orbProgress :global(.ant-progress-text) { width: 100%; }
+.orbInner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--fg);
+  line-height: 1;
+}
+.orbInner :global(.anticon) { font-size: 17px; opacity: 0.85; }
+.orbInner em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.flowMain { flex: 1 1 auto; min-width: 0; }
+
+.flowHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.flowBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-line);
+}
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: var(--action-shadow);
+}
+.flowTimer {
+  font-size: 11px;
+  color: var(--fg-tertiary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.flowTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.flowTitleText {
+  background: none;
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: var(--fg);
+}
+.flowDots::after {
+  content: '';
+  display: inline-block;
+  width: 1.05em;
+  text-align: left;
+  color: var(--fg-secondary);
+  animation: dots 1.4s steps(4, end) infinite;
+}
+
+.flowDetail {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--fg-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.flowMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--fg-quaternary);
+  flex-wrap: wrap;
+}
+.flowMetaItem { display: inline-flex; align-items: center; gap: 5px; }
+.flowMetaDivider { width: 1px; height: 10px; background: var(--line); }
+
+/* 分步时间线：横向胶囊，节点 + 文案 + 连接线 */
+.stepList {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+
+.step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  transition: background 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease, opacity 0.24s ease;
+  border: 1px solid transparent;
+}
+
+.stepNode {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--fg-quaternary);
+  background: var(--fill-secondary);
+  border: 1px solid var(--line);
+  transition: all 0.24s ease;
+}
+.stepText { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.stepLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.24s ease;
+}
+.stepHint {
+  font-size: 10px;
+  color: var(--fg-quaternary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.24s ease;
+}
+
+.stepLink {
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  width: 14px;
+  height: 1px;
+  transform: translateY(-50%);
+  background: var(--fill);
+  transition: background 0.24s ease;
+}
+
+/* 完成态 */
+.step_done { background: var(--success-tint); border-color: var(--success-line); }
+.step_done .stepNode {
+  color: var(--success);
+  background: var(--glass-surface);
+  border-color: var(--success-line);
+  animation: popIn 0.34s var(--ease) both;
+}
+.step_done .stepLabel { color: var(--success); }
+.step_done .stepHint { color: var(--success); }
+.step_done .stepLink { background: var(--glass-surface); }
+
+/* 进行态 */
+.step_active {
+  background: var(--glass-surface);
+  border-color: var(--accent-line);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.step_active .stepNode {
+  color: var(--fg);
+  background: var(--glass-surface);
+  border-color: var(--accent-line);
+  box-shadow: var(--ui-focus-ring);
+}
+.step_active .stepLabel { color: var(--fg); }
+.step_active .stepHint { color: var(--accent); }
+
+.step_todo { opacity: 0.72; }
+
+/* ---------------- 动效 ---------------- */
+@keyframes auroraDrift {
+  0% { transform: translate3d(-2%, -1%, 0) scale(1); }
+  50% { transform: translate3d(2%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(-1%, 2%, 0) scale(1.02); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes dots {
+  0% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
+  100% { content: ''; }
+}
+@keyframes popIn {
+  0% { transform: scale(0.6); opacity: 0.4; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* ---------------- 明亮模式 ---------------- */
+:root[data-theme='light'] .flowBadge { color: var(--accent); background: var(--accent-tint); border-color: var(--accent-line); }
+:root[data-theme='light'] .flowTimer { color: var(--fg-secondary); }
+:root[data-theme='light'] .flowDetail { color: var(--fg-secondary); }
+:root[data-theme='light'] .flowMeta { color: var(--fg-secondary); }
+:root[data-theme='light'] .flowMetaDivider { background: var(--fill-tertiary); }
+:root[data-theme='light'] .flowTitleText {
+  background: none;
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+:root[data-theme='light'] .aurora {
+  background:
+    var(--glass-refract);
+  opacity: 0.55;
+  filter: blur(24px);
+}
+:root[data-theme='light'] .orbInner { color: var(--fg-secondary); }
+:root[data-theme='light'] .stepList {
+  background: var(--glass-surface);
+  border-color: var(--line);
+  box-shadow: var(--depth-2);
+}
+:root[data-theme='light'] .stepNode { background: var(--fill-tertiary); border-color: var(--line); color: var(--fg-secondary); }
+:root[data-theme='light'] .stepLabel { color: var(--fg-secondary); }
+:root[data-theme='light'] .stepHint { color: var(--fg-secondary); }
+:root[data-theme='light'] .step_active { background: var(--glass-surface); border-color: var(--accent-line); }
+:root[data-theme='light'] .step_active .stepNode {
+  background: var(--action);
+  border-color: var(--action-line);
+  color: var(--action-ink);
+  box-shadow: var(--action-shadow);
+}
+:root[data-theme='light'] .step_active .stepLabel { color: var(--fg-secondary); }
+:root[data-theme='light'] .step_active .stepHint { color: var(--fg-secondary); }
+:root[data-theme='light'] .step_done { background: var(--success-tint); border-color: var(--success-line); }
+:root[data-theme='light'] .step_done .stepLabel { color: var(--success); }
+:root[data-theme='light'] .step_done .stepHint { color: var(--success); }
+:root[data-theme='light'] .media { box-shadow: var(--depth-2); }
+:root[data-theme='light'] .mediaTag { color: var(--media-fg); background: var(--media-glass); }
+:root[data-theme='light'] .emptyIcon { background: var(--glass-surface); border-color: var(--line); color: var(--fg-secondary); }
+:root[data-theme='light'] .emptyTitle { color: var(--fg-secondary); }
+
+/* ---------------- 紧凑尺寸 ---------------- */
+@media (max-height: 460px) {
+  .flow { gap: 12px; padding: 16px 18px; }
+  .flowTitle { font-size: 17px; }
+  .flowDetail { font-size: 11.5px; -webkit-line-clamp: 1; }
+  .orbWrap { width: 84px; height: 84px; }
+  .stepHint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora, .orbRing, .flowDots::after { animation: none; }
+}
+
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.stage {
+  border-radius: var(--r-xl);
+  background: var(--surface-inset);
+  border: 1px solid var(--line);
+  box-shadow: var(--depth-inset);
+}
+.mediaTag {
+  background: var(--media-glass);
+  border: 1px solid var(--media-border);
+  color: var(--media-fg);
+}
+.mediaErrorTitle { color: var(--fg); }
+.retryBtn {
+  border-radius: var(--r-full);
+  background: var(--action);
+  border: 1px solid var(--action-line);
+  color: var(--action-ink);
+  box-shadow: var(--action-shadow);
+  backdrop-filter: var(--blur-regular);
+}
+.retryBtn:hover {
+  box-shadow: var(--glass-edge), var(--depth-2);
+  filter: none;
+}
+.emptyIcon {
+  background: var(--glass-surface);
+  border: 1px dashed var(--line-strong);
+  box-shadow: var(--glass-edge), var(--depth-1);
+  color: var(--fg-tertiary);
+}
+.emptyIconError {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background: var(--danger-tint);
+}
+.flowBadge {
+  background: var(--action);
+  border: 1px solid var(--action-line);
+  box-shadow: var(--action-shadow);
+  color: var(--action-ink);
+}
+.liveDot { box-shadow: none; }
+.stepList {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.step_done { background: var(--success-tint); border-color: var(--success-line); }
+.step_active {
+  background: var(--glass-surface);
+  border-color: var(--accent-line);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.step_active .stepNode { box-shadow: var(--glass-edge); }
+.step_todo { opacity: 0.72; }
+
+:root[data-theme='dark'] .stage { background: var(--surface-inset); box-shadow: var(--depth-inset); }
+:root[data-theme='dark'] .step_active { background: var(--silver-selected); box-shadow: var(--silver-selected-shadow); }
+:root[data-theme='dark'] .step_active .stepNode { background: var(--action); color: var(--action-ink); }
+
+:global([data-glass-frozen='true']) :is(.aurora, .orbRing),
+:global([data-glass-frozen='true']) .flowDots::after {
+  animation-play-state: paused;
+}

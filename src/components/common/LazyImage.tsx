@@ -61,11 +61,11 @@ const LazyImage: React.FC<LazyImageProps> = memo(({
       style={{
         width: '100%',
         height: '100%',
-        backgroundColor: '#1a1a2e',
+        backgroundColor: 'var(--bg-sunken)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        color: '#666',
+        color: 'var(--fg-tertiary)',
         fontSize: '12px'
       }}
     >

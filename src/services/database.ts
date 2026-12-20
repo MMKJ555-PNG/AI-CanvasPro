@@ -1,7 +1,9 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { Project, Character, Style, PromptTemplate } from '../types';
+import { Project, Character, Style, PromptTemplate, VoicePreset, VoiceGroup } from '../types';
 
-async function getMediaFromDB(database: IDBPDatabase<ZhexianDB>, type: 'character' | 'style', ownerId: string): Promise<string | null> {
+type MediaKind = 'character' | 'style' | 'scene';
+
+async function getMediaFromDB(database: IDBPDatabase<ZhexianDB>, type: MediaKind, ownerId: string): Promise<string | null> {
   const mediaId = `${type}_${ownerId}`;
   try { const r = await database.get('media', mediaId); return r?.base64 || null; } catch { return null; }
 }
@@ -13,7 +15,7 @@ interface GeneratedCharacterRecord {
 }
 
 export interface MediaRecord {
-  id: string; type: 'character' | 'style'; ownerId: string;
+  id: string; type: MediaKind; ownerId: string;
   base64: string; mimeType: string; size: number; createdAt: Date; updatedAt: Date;
 }
 
@@ -25,6 +27,8 @@ interface ZhexianDB extends DBSchema {
   media: { key: string; value: MediaRecord; indexes: { 'by-type': string; 'by-owner': string } };
   prompt_templates: { key: string; value: PromptTemplate; indexes: { 'by-updated': Date } };
   api_providers: { key: string; value: import('../types').ApiProvider };
+  voice_presets: { key: string; value: VoicePreset; indexes: { 'by-updated': Date } };
+  voice_groups: { key: string; value: VoiceGroup; indexes: { 'by-created': Date } };
 }
 
 let db: IDBPDatabase<ZhexianDB> | null = null;
@@ -33,7 +37,7 @@ let dbPromise: Promise<IDBPDatabase<ZhexianDB>> | null = null;
 export async function initDatabase(): Promise<IDBPDatabase<ZhexianDB>> {
   if (db) return db;
   if (dbPromise) return dbPromise;
-  dbPromise = openDB<ZhexianDB>('zhexian-comic-studio', 7, {
+  dbPromise = openDB<ZhexianDB>('zhexian-comic-studio', 9, {
     upgrade(database, oldVersion) {
       if (oldVersion < 1) { const s = database.createObjectStore('projects', { keyPath: 'id' }); s.createIndex('by-updated', 'updatedAt'); const c = database.createObjectStore('characters', { keyPath: 'id' }); c.createIndex('by-name', 'name'); }
       if (oldVersion < 2) { const s = database.createObjectStore('styles', { keyPath: 'id' }); s.createIndex('by-name', 'name'); }
@@ -41,6 +45,8 @@ export async function initDatabase(): Promise<IDBPDatabase<ZhexianDB>> {
       if (oldVersion < 4) { const s = database.createObjectStore('media', { keyPath: 'id' }); s.createIndex('by-type', 'type'); s.createIndex('by-owner', 'ownerId'); }
       if (oldVersion < 6) { const s = database.createObjectStore('prompt_templates', { keyPath: 'id' }); s.createIndex('by-updated', 'updated_at'); }
       if (oldVersion < 7) { database.createObjectStore('api_providers', { keyPath: 'id' }); }
+      if (oldVersion < 8) { const v = database.createObjectStore('voice_presets', { keyPath: 'id' }); v.createIndex('by-updated', 'updatedAt'); }
+      if (oldVersion < 9) { const g = database.createObjectStore('voice_groups', { keyPath: 'id' }); g.createIndex('by-created', 'createdAt'); }
     },
   });
   db = await dbPromise;
@@ -117,4 +123,41 @@ export async function saveAllApiProviders(providers: import('../types').ApiProvi
   await tx.store.clear();
   for (const p of providers) await tx.store.put(p);
   await tx.done;
+}
+
+// v8: 全局音色历史（跨项目复用）
+export async function getAllVoicePresets(): Promise<VoicePreset[]> {
+  try {
+    const d = await initDatabase();
+    // 使用 getAll 而非索引读取，避免历史脏数据缺少 updatedAt 时被索引过滤而「消失」
+    const list = await d.getAll('voice_presets');
+    return list.sort((a, b) => {
+      const ta = new Date(a.updatedAt || a.createdAt || 0).getTime();
+      const tb = new Date(b.updatedAt || b.createdAt || 0).getTime();
+      return tb - ta;
+    });
+  } catch (error) {
+    console.warn('[database] 读取全局音色历史失败:', error);
+    return [];
+  }
+}
+export async function saveVoicePreset(preset: VoicePreset): Promise<void> {
+  await (await initDatabase()).put('voice_presets', preset);
+}
+export async function getAllVoiceGroups(): Promise<VoiceGroup[]> {
+  const d = await initDatabase();
+  const list = await d.getAll('voice_groups');
+  return (list as VoiceGroup[]).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+}
+
+export async function saveVoiceGroup(group: VoiceGroup): Promise<void> {
+  await (await initDatabase()).put('voice_groups', group);
+}
+
+export async function deleteVoiceGroup(id: string): Promise<void> {
+  await (await initDatabase()).delete('voice_groups', id);
+}
+
+export async function deleteVoicePreset(id: string): Promise<void> {
+  await (await initDatabase()).delete('voice_presets', id);
 }

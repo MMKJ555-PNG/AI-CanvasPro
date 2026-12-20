@@ -17,8 +17,48 @@ export interface Project {
   novelContent?: string;
   script: Scene[];
   sceneLocations?: SceneLocationData[];  // 场景数据持久化
+  voiceCards?: VoiceCard[];  // 项目音色卡片（仅本项目生效，视频推理时按角色名称自动匹配）
   createdAt: Date;
   updatedAt: Date;
+}
+
+// ============================================================
+// 音色卡片（Voice Card）
+// 说明：音色卡片只承载「角色名称 + 音色提示词」两段文本。
+//      排列在某个工作台项目中即对该项目默认生效，无需选择；
+//      仅在「视频提示词推理」时，按角色名称与分镜剧情匹配后，
+//      将音色提示词原封不动固定进最终推理结果。
+// ============================================================
+export interface VoiceCard {
+  id: string;
+  name: string;         // 角色名称（用于分镜剧情匹配）
+  prompt: string;       // 音色提示词（推理时一字不改写入）
+  /** 是否上场：false 时该卡片不参与本项目的推理匹配（默认上场） */
+  enabled?: boolean;
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
+/** 全局音色历史记录：跨项目复用同一张音色卡片 */
+/** 全局音色分组（按小说 / 项目归档） */
+export interface VoiceGroup {
+  id: string;
+  name: string;
+  /** 排序权重（越小越前） */
+  order?: number;
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
+export interface VoicePreset {
+  id: string;
+  name: string;         // 角色名称
+  prompt: string;       // 音色提示词
+  sourceProjectName?: string;  // 来源项目名称（仅用于展示）
+  /** 所属分组（全局音色库中的文件夹） */
+  groupId?: string;
+  createdAt: Date;
+  updatedAt?: Date;
 }
 
 export interface Scene {
@@ -48,6 +88,9 @@ export interface Scene {
   videoPrompt?: string;
   jiMengPrompt?: string;  // 即梦视频AI提示词
   useImageAsReference?: boolean;  // 是否将生成的图片作为视频生成的参考
+  useKeyFrameAsVideoFirstFrame?: boolean;  // 图生视频：是否把当前分镜画面作为首帧素材
+  videoReferenceImages?: string[];  // 当前分镜的视频参考图（推理 + 图生视频）
+  uploadedImages?: string[];  // 提示词上方「多图上传」的图像（有图即图生视频）
   promptMode?: 'image' | 'video' | 'jimeng';  // 当前编辑的提示词模式，持久化避免虚拟滚动丢失
   // 新增字段
   sceneName?: string;
@@ -119,6 +162,17 @@ export const MODEL_CATEGORY_LABELS: Record<ModelCategory, string> = {
   other: '其它',
 };
 
+/** 协议兼容偏好：
+ *  - imageProtocol：图像请求协议（auto=按模型自动识别）
+ *  - textProtocol ：文本推理协议（auto=按模型自动识别）
+ *  - i2iMode      ：图生图方式（auto=按模型自动识别）
+ */
+export interface ProviderProtocolCompat {
+  imageProtocol?: 'auto' | string; // ImageProtocol | 'auto'
+  textProtocol?: 'auto' | string;  // ReasoningProtocol | 'auto'
+  i2iMode?: 'auto' | string;       // I2IMode
+}
+
 /** 单个模型信息 */
 export interface ProviderModel {
   id: string;           // 模型ID，如 "gpt-4o"
@@ -135,6 +189,8 @@ export interface ApiProvider {
   apiKey: string;             // API密钥
   models: ProviderModel[];    // 用户选择的模型列表
   enabled: boolean;           // 是否启用
+  /** 协议兼容（可选）：为该平台指定统一的请求协议，留空则按模型自动识别 */
+  protocolCompat?: ProviderProtocolCompat;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -191,9 +247,10 @@ export interface GenerationTask {
 export interface PromptTemplate {
   id: string;
   name: string;
-  type: 'image' | 'video' | 'director' | 'script' | 'storyboard';
+  type: 'image' | 'video' | 'director' | 'script' | 'storyboard' | 'character' | 'voice' | 'scene';
   positive_prompt: string;
   negative_prompt?: string;
+  summary?: string;  // 模板用途简述（AI 模板生成器产出）
   created_at: Date;
   updated_at: Date;
 }

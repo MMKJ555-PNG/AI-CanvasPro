@@ -1,0 +1,245 @@
+/* Optical layers are siblings of the content. Never reposition a modal's close button,
+   an upload overlay or a video by styling arbitrary descendants. */
+.studio-pane,
+.studio-lens {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: inherit;
+  isolation: isolate;
+}
+.studio-pane .studio-pane-surface {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.studio-lens {
+  inset: -1px;
+  pointer-events: auto;
+  background: var(--control-glass);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--glass-edge), var(--glass-edge-bottom), var(--depth-1);
+  backdrop-filter: var(--blur-regular);
+}
+/* Navigation, wrapped choices and independent toggle buttons share the same lens. */
+[data-choice-group] { position: relative; isolation: isolate; }
+[data-choice-indicator], .nav-glass {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+[data-choice-indicator] {
+  z-index: 0;
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+button[data-liquid-control='choice'] > [data-choice-indicator] { opacity: .22; inset: -1px; }
+:is(a,button):is(:hover, :focus-visible) > [data-choice-indicator] { opacity: .55; }
+:is(a,button,div):is([aria-current], [aria-pressed="true"], :active) > [data-choice-indicator] {
+  opacity: 1;
+  z-index: 1;
+}
+.nav-glass, .card-selection, .studio-tabs [data-glass-highlight], [data-choice-tile='true']::before {
+  background: var(--selected-glass);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-edge-strong), var(--glass-edge-bottom), var(--depth-1);
+  backdrop-filter: var(--blur-thin);
+}
+:root[data-theme] button[data-liquid-control='choice']:enabled {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--quiet) !important;
+  transform: none !important;
+}
+:root[data-theme] [data-choice-group] button[data-liquid-control='choice']:enabled { isolation: auto; }
+button[data-liquid-control='choice'] > [data-choice-label] {
+  display: inline-flex;
+  gap: inherit;
+  align-items: center;
+  justify-content: inherit;
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+:root[data-theme] button[data-liquid-control='choice'][aria-pressed='true']:enabled,
+:root[data-theme] button[data-liquid-control='choice'][aria-pressed='true']:enabled .anticon {
+  color: var(--selected-ink) !important;
+}
+:root[data-theme] [data-choice-group] > [aria-current]:has(> .card-selection),
+:root[data-theme] [data-choice-tile='true'] {
+  position: relative;
+  transform: none !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+:root[data-theme] [data-choice-group] > [aria-current]:has(> .card-selection) { overflow: visible; }
+div[aria-current] > .card-selection, [data-choice-tile='true']::before {
+  z-index: -1;
+  pointer-events: none;
+}
+[data-choice-tile='true'] { isolation: isolate; }
+[data-choice-tile='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-choice-tile='true']::before { animation: choice-settle .32s var(--ease-out); }
+}
+@keyframes choice-settle {
+  from { transform: scale(.94, .9); opacity: .35; }
+  60% { transform: scale(1.012, 1.025); }
+  to { transform: none; opacity: 1; }
+}
+:root[data-theme] button[data-liquid-control]:enabled:has(> .studio-lens) {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  color: var(--ink) !important;
+  transform: none !important;
+  overflow: visible;
+}
+:root[data-theme] button[data-liquid-control='primary']:enabled:has(> .studio-lens) {
+  color: var(--action-ink) !important;
+}
+:root[data-theme] button[data-liquid-control]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+:is(.ant-btn, [data-liquid-control]):has(> .studio-lens) > :not(.studio-lens) {
+  pointer-events: none;
+}
+/* Moving glass catches more light. Limit only the canvas so the label stays crisp. */
+:root[data-theme='dark'] :is(.nav-glass, .studio-lens) > canvas {
+  filter: brightness(.86);
+  transition: filter .26s ease-out .38s;
+}
+:root[data-theme='dark'] .studio-lens:is(:hover,:active) > canvas {
+  filter: brightness(.66);
+  transition-delay: 0s;
+  transition-duration: .07s;
+}
+/* Cap highlights behind blue text while leaving the refracted rim lit. The
+   renderer's release spring can outlast a timed CSS filter on a busy frame. */
+:root[data-theme='dark'] .nav-glass[data-glass-ready]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(125deg, #39495b, #303f51);
+  mix-blend-mode: darken;
+  filter: blur(1.4px);
+}
+.studio-switch, .studio-thinking, .studio-tabs {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  max-width: 100%;
+}
+.studio-tabs [role='radiogroup'] {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  gap: 10px;
+  background: var(--tab-track);
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  max-width: 100%;
+  isolation: isolate;
+}
+/* Keep the live labels above the moving lens in every frame. */
+.studio-tabs [role='radiogroup'] > canvas { z-index: 0 !important; }
+:root[data-theme='dark'] .studio-tabs [role='radiogroup'] > canvas { filter: brightness(.66); }
+.studio-tabs [role='radio'] {
+  z-index: 1;
+  height: 34px;
+  min-width: 80px;
+  padding-inline: 16px;
+  font: 560 13px/1.3 var(--font-ui);
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: var(--quiet);
+}
+.studio-tabs [role='radio'][aria-checked='false']:hover { color: var(--ink); background: var(--glass-thin); }
+.studio-tabs [role='radio'][aria-checked='true'] { color: var(--selected-ink); font-weight: 650; }
+.studio-tabs [role='radio']:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.studio-tabs [data-glass-moving] [role='radio'] { transition: none; }
+.studio-tabs [data-glass-moving] [data-glass-highlight] { opacity: 0; }
+/* The lens uses viewport coordinates. Keep the selection aligned under app scaling. */
+#root[style*="scale("] .studio-tabs [role='radiogroup'] > canvas { visibility: hidden; }
+#root[style*="scale("] .studio-tabs [data-glass-highlight] { opacity: 1 !important; }
+@media (max-width: 600px) {
+  .studio-tabs [role='radiogroup'] { gap: 8px; }
+  .studio-tabs [role='radio'] { padding-inline: 10px; min-width: 58px; }
+}
+.studio-switch:not([data-show-label='true']) label,
+.studio-slider [data-slot='field'] > div:has(> [data-slot='field-label']) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.studio-slider { display: block; width: 100%; min-width: 0; }
+.studio-slider > * { max-width: 100%; }
+/* The library's non-canvas track does not use its color prop. */
+.studio-switch [role='switch'][aria-checked='true'] > span[aria-hidden],
+.studio-slider span[aria-hidden]:has(+ canvas) > span:first-child {
+  background: var(--action);
+  box-shadow: var(--action-shadow);
+}
+.studio-switch [role='switch'][aria-checked='true']:enabled {
+  box-shadow: 0 0 0 1px var(--selected-ink);
+}
+.studio-switch:has([role='switch'][aria-checked='true']:enabled) label span,
+:has(> .studio-switch [role='switch'][aria-checked='true']:enabled) [data-choice-caption] {
+  color: var(--selected-ink);
+}
+.studio-thinking { justify-content: center; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.studio-lens, .nav-glass):not([data-glass-ready]) {
+    transition: scale .38s cubic-bezier(.2,1.45,.3,1), box-shadow .2s;
+  }
+  :is(button:enabled,a,[data-liquid-control]):hover > .studio-lens:not([data-glass-ready]),
+  :is(button:enabled,a):hover > [data-choice-indicator] > .nav-glass:not([data-glass-ready]) {
+    scale: 1.028 1.09;
+    box-shadow: var(--glass-edge-strong), var(--glass-edge-bottom), var(--depth-2);
+  }
+  :is(button:enabled,a,[data-liquid-control]):active > .studio-lens:not([data-glass-ready]),
+  :is(button:enabled,a):active > [data-choice-indicator] > .nav-glass:not([data-glass-ready]) {
+    scale: 1.05 1.14;
+  }
+}
+
+.studio-lens-primary {
+  background: var(--action);
+  border-color: var(--action-line);
+  box-shadow: var(--action-shadow);
+}
+/* Limit specular light on the moving canvas while keeping the white label above it. */
+:root[data-theme='light'] .studio-lens-primary > canvas {
+  transition: filter .26s ease-out .38s;
+}
+:root[data-theme='light'] :hover > .studio-lens-primary > canvas {
+  filter: brightness(.6);
+  transition: filter .07s;
+}
+:root[data-theme] :active > .studio-lens-primary > canvas {
+  filter: brightness(.44) saturate(.4);
+  transition: filter .035s;
+}

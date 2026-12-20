@@ -1,6 +1,6 @@
 [package]
 name = "zhexian-comic-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI漫剧创作桌面应用"
 authors = ["you"]
 edition = "2021"
@@ -13,12 +13,16 @@ crate-type = ["lib", "cdylib", "staticlib"]
 tauri-build = { version = "2.1", features = [] }
 
 [dependencies]
-tauri = { version = "2.11", features = [] }
+tauri = { version = "2.11", features = ["protocol-asset", "image-png"] }
 tauri-plugin-opener = "2"
 tauri-plugin-updater = "2.10"
 tauri-plugin-http = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# 原生「选择下载文件夹」对话框
+rfd = { version = "0.16", default-features = false }
+# Video direct-link fetch: Doubao CDN rejects WebView origins; fetch server-side with UA/Referer.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 # 快速优化配置（平衡编译速度和运行性能）
 [profile.release]

@@ -14,7 +14,6 @@ interface ApiConfig {
   imageModel?: string;
   videoModel?: string;
   temperature?: string;
-  maxTokens?: string;
 }
 
 

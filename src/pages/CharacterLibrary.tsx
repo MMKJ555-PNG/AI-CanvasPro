@@ -1,16 +1,20 @@
 import * as React from 'react';
 import { useEffect, useState, useCallback, memo } from 'react';
-import { Card, Button, Modal, Input, Empty, Spin, Row, Col, Popconfirm, Upload } from 'antd';
+import { Modal, Input, Upload } from 'antd';
+import { Button, ThinkingIndicator } from '../components/common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
-import { PlusOutlined, DeleteOutlined, EditOutlined, UploadOutlined, EyeOutlined, ThunderboltOutlined, LoadingOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, UploadOutlined, EyeOutlined, SoundOutlined } from '@ant-design/icons';
 import { useRecoilState } from 'recoil';
 import { v4 as uuidv4 } from 'uuid';
 import { characterListState } from '../store/projectStore';
 import { getAllCharacters, saveCharacter, deleteCharacter as deleteCharacterFromDB } from '../services/database';
 import { saveMedia, deleteMedia } from '../services/mediaService';
+import { fetch } from '../utils/httpClient';
 import { aiService, createTempScene } from '../services/aiService';
-import { createThumbnail } from '../utils/imageUtils';
+import { ReferenceCard } from '../components/layout/LibraryCard';
+import cards from '../components/layout/LibraryCard.module.css';
 import { Character } from '../types';
+import { LibraryPage, EmptyPanel } from '../components/layout/LibraryPage';
 import styles from './CharacterLibrary.module.css';
 
 const { TextArea } = Input;
@@ -100,13 +104,10 @@ interface CharacterCardItemProps {
 }
 
 const CharacterCardItem = memo<CharacterCardItemProps>(({ character, onEdit, onDelete }) => {
-  const [thumb, setThumb] = useState('');
   const [previewObjUrl, setPreviewObjUrl] = useState('');
 
   useEffect(() => {
     if (!character.referenceImage) return;
-    // 同时生成缩略图和预览用 Object URL
-    createThumbnail(character.referenceImage, 300, 0.7).then(setThumb);
     // 预转换 + 预解码：点击时即时显示
     const url = character.referenceImage.startsWith('data:')
       ? base64ToObjectUrl(character.referenceImage)
@@ -115,60 +116,16 @@ const CharacterCardItem = memo<CharacterCardItemProps>(({ character, onEdit, onD
     img.src = url; // 预解码到浏览器缓存
     setPreviewObjUrl(url);
     return () => {
-      if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+      if (url !== character.referenceImage && url.startsWith('blob:')) URL.revokeObjectURL(url);
     };
   }, [character.referenceImage]);
 
   return (
-    <Col xs={24} sm={12} md={8} lg={6}>
-      <Card
-        hoverable
-        className={styles.characterCard}
-        cover={
-          <div 
-            className={styles.cardCover}
-            onClick={() => firePreview(previewObjUrl || character.referenceImage)}
-            style={{ cursor: 'pointer' }}
-          >
-            {thumb && <img src={thumb} alt={character.name} />}
-            <div className={styles.cardCoverBadge}>角色预览</div>
-            <div className={styles.characterName}>{character.name}</div>
-          </div>
-        }
-        actions={[
-          <EditOutlined key="edit" onClick={() => onEdit(character)} />,
-          <Popconfirm
-            key="delete"
-            title="确定删除此角色？"
-            onConfirm={() => onDelete(character.id)}
-            okText="确定"
-            cancelText="取消"
-          >
-            <DeleteOutlined />
-          </Popconfirm>,
-        ]}
-      >
-        <div className={styles.characterCardBody}>
-          <div className={styles.characterCardTitleRow}>
-            <div className={styles.characterCardTitle}>{character.name}</div>
-            <span className={styles.characterCardChip}>{character.voiceType ? '已设音色' : '待设音色'}</span>
-          </div>
-          <div className={styles.characterCardDesc}>
-            {character.description || '暂无角色描述'}
-          </div>
-          <div className={styles.characterMetaRow}>
-            <span className={styles.characterMetaItem}>{character.voiceType || '未设置音色'}</span>
-            <span className={styles.characterMetaItem}>角色设定</span>
-          </div>
-        </div>
-      </Card>
-    </Col>
+    <ReferenceCard kind="character" name={character.name} image={character.referenceImage}
+      onPreview={() => firePreview(previewObjUrl || character.referenceImage)}
+      onEdit={() => onEdit(character)} onDelete={() => onDelete(character.id)} />
   );
-}, (prev, next) => (
-  prev.character.id === next.character.id &&
-  prev.character.name === next.character.name &&
-  prev.character.referenceImage === next.character.referenceImage
-));
+});
 
 CharacterCardItem.displayName = 'CharacterCardItem';
 
@@ -177,7 +134,6 @@ const CharacterLibrary: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [optimizingVoice, setOptimizingVoice] = useState(false);
   const [editingCharacter, setEditingCharacter] = useState<Character | null>(null);
   
   const [formData, setFormData] = useState<{
@@ -189,7 +145,7 @@ const CharacterLibrary: React.FC = () => {
   }>({
     name: '',
     description: '',
-    voiceType: 'gentle_female',
+    voiceType: '',
     referenceImage: '',
     referenceImageBlob: undefined
   });
@@ -215,7 +171,7 @@ const CharacterLibrary: React.FC = () => {
     setFormData({
       name: '',
       description: '',
-      voiceType: 'gentle_female',
+      voiceType: '',
       referenceImage: '',
       referenceImageBlob: undefined
     });
@@ -361,25 +317,6 @@ const CharacterLibrary: React.FC = () => {
     }
   };
 
-  const handleOptimizeVoice = async () => {
-    if (!formData.description.trim()) {
-      message.warning('请先输入角色描述，以便AI生成音色提示词');
-      return;
-    }
-
-    try {
-      setOptimizingVoice(true);
-      const optimizedVoice = await aiService.optimizeVoiceType(formData.description.trim(), formData.voiceType);
-      setFormData({ ...formData, voiceType: optimizedVoice });
-      message.success('音色提示词优化成功');
-    } catch (error) {
-      message.error('音色优化失败，请检查API配置');
-      console.error(error);
-    } finally {
-      setOptimizingVoice(false);
-    }
-  };
-
   const handleUpload = (file: File) => {
     // 将图片转换为Base64保存，确保刷新后不会失效
     const reader = new FileReader();
@@ -416,55 +353,32 @@ const CharacterLibrary: React.FC = () => {
   if (loading) {
     return (
       <div className={styles.loadingContainer}>
-        <Spin size="large" />
+        <ThinkingIndicator />
       </div>
     );
   }
 
   return (
-    <div className={styles.container}>
-      <div className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTitleRow}>
-            <h1>角色库</h1>
-            <span className={styles.heroCount}>{characters.length}</span>
-          </div>
-          <p className={styles.heroSubtle}>管理人物设定、音色与角色参考图</p>
-        </div>
-        <div className={styles.heroActions}>
-          <div className={styles.heroStat}>
-            <span>已入库角色</span>
-            <strong>{characters.length}</strong>
-          </div>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-            新建角色
-          </Button>
-        </div>
-      </div>
-
+    <LibraryPage
+      title="角色库" count={characters.length}
+      description="管理人物设定与角色参考图，音色在工作台按项目配置"
+      summary={<>已入库角色<strong>{characters.length}</strong></>}
+      actions={<>
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>新建角色</Button>
+      </>}
+    >
       {characters.length === 0 ? (
-        <div className={styles.emptyPanel}>
-          <Empty
-            description="还没有任何角色"
-            className={styles.empty}
-          >
-            <Button type="primary" onClick={openCreateModal}>
-              创建第一个角色
-            </Button>
-          </Empty>
-        </div>
+        <EmptyPanel kind="character" description="还没有任何角色" action="创建第一个角色" onCreate={openCreateModal} />
       ) : (
-        <div className={styles.sectionPanel}>
-          <Row gutter={[24, 24]} className={styles.gridRow}>
-            {characters.map(character => (
-              <CharacterCardItem
-                key={character.id}
-                character={character}
-                onEdit={openEditModal}
-                onDelete={handleDeleteCharacter}
-              />
-            ))}
-          </Row>
+        <div className={cards.referenceGrid}>
+          {characters.map(character => (
+            <CharacterCardItem
+              key={character.id}
+              character={character}
+              onEdit={openEditModal}
+              onDelete={handleDeleteCharacter}
+            />
+          ))}
         </div>
       )}
 
@@ -502,7 +416,7 @@ const CharacterLibrary: React.FC = () => {
           <EditOutlined className={styles.modalHeadIcon} />
           <div className={styles.modalHeadText}>
             <div className={styles.modalHeadTitle}>{editingCharacter ? '编辑角色' : '新建角色'}</div>
-            <div className={styles.modalHeadSubtitle}>维护角色名称、设定、音色与参考图资产</div>
+            <div className={styles.modalHeadSubtitle}>维护角色名称、设定与参考图资产（音色在工作台「音色」中配置）</div>
           </div>
         </div>
         <div className={styles.editorModalBody}>
@@ -533,26 +447,9 @@ const CharacterLibrary: React.FC = () => {
                 />
               </div>
 
-              <div className={styles.formItem}>
-                <div className={styles.formLabelRow}>
-                  <label>音色</label>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={optimizingVoice ? <LoadingOutlined /> : <ThunderboltOutlined />}
-                    onClick={handleOptimizeVoice}
-                    disabled={optimizingVoice || !formData.description.trim()}
-                    className={styles.optimizeVoiceButton}
-                  >
-                    {optimizingVoice ? '优化中...' : 'AI优化'}
-                  </Button>
-                </div>
-                <TextArea
-                  placeholder="请输入音色描述，例如：温柔女声、成熟男声..."
-                  value={formData.voiceType}
-                  onChange={(e) => setFormData({ ...formData, voiceType: e.target.value })}
-                  rows={5}
-                />
+              <div className={styles.voiceTip}>
+                <SoundOutlined className={styles.voiceTipIcon} />
+                <span>角色音色已迁移到工作台：进入项目后点击顶部「音色」按钮创建与管理，按角色名称自动匹配分镜生效。</span>
               </div>
             </div>
 
@@ -593,7 +490,7 @@ const CharacterLibrary: React.FC = () => {
       </Modal>
 
       <CharacterPreviewModal />
-    </div>
+    </LibraryPage>
   );
 };
 

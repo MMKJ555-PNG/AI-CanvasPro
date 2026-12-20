@@ -1,0 +1,134 @@
+.field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  --select-height: 36px;
+  --select-font: 13px;
+}
+.field[data-size="small"] { --select-height: 30px; --select-font: 12px; }
+.field[data-size="large"] { --select-height: 42px; }
+
+.trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  width: 100%;
+  height: var(--select-height);
+  padding: 0 9px 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--ink);
+  font: 500 var(--select-font)/1.4 var(--font-ui);
+  cursor: pointer;
+  user-select: none;
+}
+/* 画布首帧绘制前和 WebGL 不可用时，保持与镜片相同的明暗、边缘和文字颜色。 */
+:root[data-theme="dark"] .trigger:not([data-glass-ready]) {
+  color: white;
+  background: rgb(0 0 0 / 64%);
+  border-color: rgb(255 255 255 / 2%);
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / 5%), inset 0 -2px 1px rgb(255 255 255 / 9%),
+    0 1px 3px rgb(0 0 0 / 10%);
+}
+:root[data-theme="light"] .trigger:not([data-glass-ready]) {
+  color: #171717;
+  background: linear-gradient(var(--tab-track) 18%, var(--page) 75%, white);
+  border-color: rgb(0 0 0 / 6%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+}
+.trigger:disabled { opacity: .62; cursor: not-allowed; }
+.trigger:focus-visible, .clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.trigger > svg { width: 14px; height: 14px; flex: none; opacity: .6; }
+.trigger [data-slot="select-value"], .popup [role="option"] > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.clear {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--fg-secondary);
+  background: transparent;
+  font: 16px/1 var(--font-ui);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+.field:is(:hover, :focus-within) .clear { opacity: 1; pointer-events: auto; }
+.field:has(.clear):is(:hover, :focus-within) .trigger > svg { visibility: hidden; }
+.clear:hover { background: var(--fill-secondary); }
+
+/* 浏览器顶层浮窗不跟随 #root 的缩放，按控件在视口内的实际宽度对齐。 */
+.popup {
+  width: max-content;
+  min-width: var(--anchor-width);
+  max-width: var(--available-width, calc(100vw - 16px));
+  border-radius: 24px;
+  padding: 6px;
+  outline: none;
+  color: var(--ink);
+  font: 13px/1.5 var(--font-ui);
+}
+.popup[data-glass-tone="dark"], .trigger[data-glass-tone="dark"] { color: white; }
+.popup[data-glass-tone="light"], .trigger[data-glass-tone="light"] { color: #171717; }
+.popup [role="listbox"] {
+  max-height: min(288px, calc(var(--available-height, 100vh) - 12px - var(--search-height, 0px)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 浮层和选项各自已有圆角，避免入场时再次对整个滚动区做圆角裁剪。 */
+  contain: layout paint;
+  outline: none;
+}
+.virtual { width: max(300px, var(--anchor-width)); }
+.virtual [role="listbox"] { overflow-anchor: none; }
+.virtual [data-slot="select-group-label"] { height: 40px; display: flex; align-items: center; }
+.popup [role="option"] {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+.popup [role="option"] > span { max-width: min(360px, 70vw); }
+.popup [data-highlighted] { background: color-mix(in srgb, currentColor 9%, transparent); }
+.popup [role="option"][data-selected]:not([data-disabled]) {
+  font-weight: 600;
+  color: var(--selected-ink);
+  background: var(--selected-glass);
+  box-shadow: var(--glass-edge-strong), var(--glass-edge-bottom), var(--depth-1);
+}
+.popup [data-disabled] { cursor: not-allowed; }
+.popup [data-slot="select-group-label"], .popup [data-slot="select-empty"]:not(:empty) {
+  padding: 6px 12px;
+  color: var(--fg-tertiary);
+  font-size: 12px;
+}
+.popup:has([data-slot="select-input"]) { --search-height: 40px; min-width: max(200px, var(--anchor-width)); }
+.popup [data-slot="select-input"] {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin-bottom: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font: inherit;
+  color: inherit;
+  background: var(--control-glass);
+}
+.popup [data-slot="select-input"]:focus { outline: none; border-color: var(--focus); }

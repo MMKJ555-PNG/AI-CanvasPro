@@ -1,14 +1,15 @@
 .editorModal :global(.ant-modal-content),
 .assistModal :global(.ant-modal-content) {
-  border-radius: 24px !important;
+  border-radius: var(--r-2xl) !important;
   overflow: hidden;
   padding: 0 !important;
-  background:
-    radial-gradient(circle at top right, rgba(99, 102, 241, 0.16), transparent 30%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.015)),
-    var(--panel-bg-gradient) !important;
-  border: 1px solid rgba(139, 92, 246, 0.14) !important;
-  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.24), 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  background: var(--glass-surface-strong) !important;
+  border: 1px solid var(--line)!important;
+  box-shadow:
+    var(--glass-edge-strong),
+    var(--glass-edge-bottom),
+    var(--glass-inner),
+    var(--depth-3) !important;
 }
 
 .editorModal :global(.ant-modal-header),
@@ -25,19 +26,20 @@
 .assistModal :global(.ant-modal-close) {
   top: 14px !important;
   right: 14px !important;
-  color: var(--text-secondary) !important;
-  background: rgba(255,255,255,0.04) !important;
-  border: 1px solid rgba(255,255,255,0.06) !important;
-  border-radius: 12px !important;
-  width: 34px !important;
-  height: 34px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-tertiary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
 }
 
 .editorModal :global(.ant-modal-footer) {
   margin: 0 !important;
   padding: 16px 24px 20px !important;
-  border-top: 1px solid rgba(255,255,255,0.06) !important;
-  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)) !important;
+  border-top: 1px solid var(--line) !important;
+  background: var(--fill-tertiary) !important;
 }
 
 .container {
@@ -52,8 +54,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 18px 22px 14px;
-  background: linear-gradient(135deg, rgba(99,102,241,0.10), rgba(139,92,246,0.05));
-  border-bottom: 1px solid rgba(139,92,246,0.12);
+  background: var(--accent-tint);
+  border-bottom: 1px solid var(--line-subtle);
 }
 
 .editorHeadGroup {
@@ -70,9 +72,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(99,102,241,0.18), rgba(139,92,246,0.10));
-  color: #c4b5fd;
+  border-radius: var(--r-md);
+  background: var(--accent-tint-strong);
+  color: var(--accent);
   font-size: 16px;
   flex-shrink: 0;
 }
@@ -83,14 +85,14 @@
 
 .editorHeadTitle {
   font-size: 16px;
-  font-weight: 700;
-  color: var(--body-color);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
 }
 
 .editorHeadSubtitle,
 .assistModalSubtitle {
   margin-top: 2px;
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -102,17 +104,47 @@
   gap: 8px;
 }
 
+/* 项目名称编辑行 */
+.projectNameField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px 12px;
+  background: var(--accent-tint);
+  border-bottom: 1px solid var(--line-subtle);
+}
+.projectNameLabel {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: var(--fw-medium);
+  color: var(--fg-secondary);
+  white-space: nowrap;
+}
+.projectNameInput {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--r-md) !important;
+  background: var(--surface-1) !important;
+  border-color: var(--line) !important;
+  color: var(--fg) !important;
+}
+.projectNameInput:hover { border-color: var(--line-strong) !important; }
+.projectNameInput:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-tint) !important;
+}
+
 .editorHeadChip {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
   padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(255,255,255,0.08);
-  color: var(--text-secondary);
+  border-radius: var(--r-full);
+  background: var(--line-subtle);
+  border: 1px solid var(--line);
+  color: var(--fg-secondary);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--fw-semibold);
 }
 
 .editorBody {
@@ -125,10 +157,8 @@
 }
 
 .toolCard {
+  composes: inset from './layout/CardFinish.module.css';
   padding: 12px;
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015));
-  border: 1px solid rgba(255,255,255,0.06);
 }
 
 .panelHead {
@@ -142,15 +172,15 @@
 .panelTitle,
 .assistModalTitle {
   font-size: 14px;
-  font-weight: 700;
-  color: var(--body-color);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
 }
 
 .panelHint {
   margin-top: 2px;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
 }
 
 .editorToolbarCompact {
@@ -184,8 +214,8 @@
 
 .compactLabel {
   font-size: 11px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-secondary);
   white-space: nowrap;
 }
 
@@ -201,17 +231,17 @@
 }
 
 .replaceArrow {
-  color: #a855f7;
+  color: var(--accent);
   font-size: 14px;
 }
 
 .toolCard :global(.ant-input),
 .toolCard :global(.ant-select-selector),
 .toolCard :global(.ant-input-textarea textarea) {
-  background: rgba(15,23,42,0.18) !important;
-  border-color: rgba(255,255,255,0.08) !important;
-  border-radius: 12px !important;
-  color: var(--body-color) !important;
+  background: var(--surface-inset)!important;
+  border-color: var(--line) !important;
+  border-radius: var(--r-md) !important;
+  color: var(--fg) !important;
   box-shadow: none !important;
 }
 
@@ -232,30 +262,30 @@
 .toolCard :global(.ant-input-focused),
 .toolCard :global(.ant-select-focused .ant-select-selector),
 .toolCard :global(.ant-input-textarea textarea:focus) {
-  border-color: rgba(139,92,246,0.38) !important;
-  box-shadow: 0 0 0 3px rgba(139,92,246,0.12) !important;
+  border-color: var(--accent-line) !important;
+  box-shadow: 0 0 0 3px var(--accent-tint) !important;
 }
 
 .namingButton {
-  background: linear-gradient(135deg, rgba(168,85,247,0.15), rgba(99,102,241,0.15)) !important;
-  border-color: rgba(168,85,247,0.38) !important;
-  color: #a855f7 !important;
+  background: var(--accent-tint-strong) !important;
+  border-color: var(--accent-line) !important;
+  color: var(--accent) !important;
 }
 
 .namingButton:hover {
-  background: linear-gradient(135deg, rgba(168,85,247,0.24), rgba(99,102,241,0.24)) !important;
-  border-color: #a855f7 !important;
+  background: var(--accent-tint-strong) !important;
+  border-color: var(--accent) !important;
 }
 
 .regenerateButton {
-  background: linear-gradient(135deg, rgba(34,197,94,0.15), rgba(16,185,129,0.15)) !important;
-  border-color: rgba(34,197,94,0.38) !important;
-  color: #22c55e !important;
+  background: var(--success-tint) !important;
+  border-color: var(--success) !important;
+  color: var(--success) !important;
 }
 
 .regenerateButton:hover {
-  background: linear-gradient(135deg, rgba(34,197,94,0.24), rgba(16,185,129,0.24)) !important;
-  border-color: #22c55e !important;
+  background: var(--success-tint) !important;
+  border-color: var(--success) !important;
 }
 
 .toolbarProviderSelect {
@@ -280,7 +310,7 @@
   min-height: 520px !important;
   background: transparent !important;
   border-color: transparent !important;
-  color: var(--body-color) !important;
+  color: var(--fg) !important;
   font-size: 14px !important;
   line-height: 1.9 !important;
   font-family: 'Microsoft YaHei', sans-serif !important;
@@ -307,7 +337,7 @@
 .scriptTextArea::placeholder,
 .namingInput::placeholder,
 .regenerateInput::placeholder {
-  color: var(--placeholder-color) !important;
+  color: var(--fg-quaternary) !important;
 }
 
 .editorFooter {
@@ -319,16 +349,16 @@
 .editorFooter :global(.ant-btn) {
   min-width: 88px;
   height: 38px;
-  border-radius: 12px !important;
+  border-radius: var(--r-md) !important;
 }
 
 .editorFooter :global(.ant-btn-primary),
 .generateNameButton,
 .regenerateSubmitButton {
-  background: linear-gradient(135deg, #8b5cf6, #7c3aed) !important;
+  background: var(--action) !important;
   border: none !important;
-  color: #fff !important;
-  box-shadow: 0 10px 24px rgba(139,92,246,0.24) !important;
+  color: var(--action-ink) !important;
+  box-shadow: none!important;
 }
 
 .assistModalHead {
@@ -336,8 +366,8 @@
   align-items: center;
   gap: 12px;
   padding: 22px 24px 18px;
-  background: linear-gradient(135deg, rgba(99,102,241,0.10), rgba(139,92,246,0.05));
-  border-bottom: 1px solid rgba(139,92,246,0.12);
+  background: var(--accent-tint);
+  border-bottom: 1px solid var(--line-subtle);
 }
 
 .assistModalBody {
@@ -355,7 +385,7 @@
 
 .namingHint,
 .regenerateHint {
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
   font-size: 14px;
   line-height: 1.7;
   margin: 0 0 12px;
@@ -363,9 +393,9 @@
 
 .namingInput,
 .regenerateInput {
-  background: rgba(15,23,42,0.18) !important;
-  border-color: rgba(255,255,255,0.08) !important;
-  color: var(--body-color) !important;
+  background: var(--surface-inset)!important;
+  border-color: var(--line) !important;
+  color: var(--fg) !important;
   font-size: 14px !important;
   margin-bottom: 12px;
 }
@@ -373,7 +403,7 @@
 .generateNameButton,
 .regenerateSubmitButton {
   width: 100%;
-  height: 40px;
+  height: 36px;
   font-size: 15px;
 }
 
@@ -399,52 +429,40 @@
 }
 
 .namingTable :global(.ant-table-thead > tr > th) {
-  background: rgba(168,85,247,0.1) !important;
-  color: var(--body-color) !important;
-  border-bottom: 1px solid rgba(168,85,247,0.3) !important;
+  background: var(--accent-tint) !important;
+  color: var(--fg) !important;
+  border-bottom: 1px solid var(--line-subtle)!important;
 }
 
 .namingTable :global(.ant-table-tbody > tr > td) {
   background: transparent !important;
-  color: var(--body-color) !important;
-  border-bottom: 1px solid var(--divider-color) !important;
+  color: var(--fg) !important;
+  border-bottom: 1px solid var(--line-subtle) !important;
 }
 
 .namingTable :global(.ant-table-tbody > tr:hover > td) {
-  background: rgba(168,85,247,0.08) !important;
-}
-
-:root[data-theme='light'] .editorModal :global(.ant-modal-content),
-:root[data-theme='light'] .assistModal :global(.ant-modal-content),
-:root[data-theme='light'] .toolCard,
-:root[data-theme='light'] .editorConfigBlock {
-  background-image: none !important;
-  background-color: #ffffff !important;
-  border-color: #d9e1ec !important;
-  box-shadow: 0 12px 28px rgba(15,23,42,0.08), 0 2px 8px rgba(15,23,42,0.04) !important;
+  background: var(--accent-tint) !important;
 }
 
 :root[data-theme='light'] .editorHead,
 :root[data-theme='light'] .assistModalHead {
-  background: linear-gradient(180deg, #f9fbff, #f2f6fb) !important;
-  border-bottom-color: #e1e8f2 !important;
+  background: var(--surface-2) !important;
+  border-bottom-color: var(--line) !important;
 }
-
-:root[data-theme='light'] .editorModal :global(.ant-modal-close),
-:root[data-theme='light'] .assistModal :global(.ant-modal-close) {
-  background: #f8fafc !important;
-  border-color: #d7dee9 !important;
+:root[data-theme='light'] .projectNameField {
+  background: var(--surface-2) !important;
+  border-bottom-color: var(--line) !important;
 }
 
 :root[data-theme='light'] .editorModal :global(.ant-modal-footer) {
-  background: #f8fafc !important;
-  border-top-color: #e1e8f2 !important;
+  background: transparent !important;
+  border-top-color: var(--line) !important;
 }
 
 :root[data-theme='light'] .editorFooter :global(.ant-btn:not(.ant-btn-primary)) {
-  background: #ffffff !important;
-  border-color: #d7dee9 !important;
-  color: #475569 !important;
+  background: var(--bg-elevated) !important;
+  border-color: var(--line) !important;
+  color: var(--fg-secondary) !important;
   box-shadow: none !important;
 }
 
@@ -453,14 +471,14 @@
 :root[data-theme='light'] .toolCard :global(.ant-input-textarea textarea),
 :root[data-theme='light'] .namingInput,
 :root[data-theme='light'] .regenerateInput {
-  background: #f8fafc !important;
-  border-color: #d7dee9 !important;
-  color: #334155 !important;
+  background: var(--surface-inset)!important;
+  border-color: var(--line) !important;
+  color: var(--fg-secondary) !important;
 }
 
 :root[data-theme='light'] .namingTable :global(.ant-table-thead > tr > th) {
-  background: #f6f0ff !important;
-  border-bottom-color: #ddd6fe !important;
+  background: var(--accent-tint) !important;
+  border-bottom-color: var(--accent) !important;
 }
 
 @media (max-width: 980px) {

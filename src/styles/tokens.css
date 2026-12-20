@@ -1,0 +1,264 @@
+/* LiquidGlass-Vue documentation palette. Keep the bright and dark optical layers independent. */
+:root {
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --ui-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --header-height: 64px;
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-2xl: 28px;
+  --r-full: 999px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ease-out: cubic-bezier(.23,1,.32,1);
+  --dur-fast: .14s;
+  --dur: .25s;
+  --dur-slow: .38s;
+  --fw-normal: 400;
+  --fw-medium: 560;
+  --fw-semibold: 650;
+  --media-fg: white;
+  --media-fg-muted: #ffffffe0;
+  --media-scrim: linear-gradient(180deg, transparent, #000b);
+  --media-glass: rgb(17 17 20 / 68%);
+  --media-glass-hover: rgb(17 17 20 / 86%);
+  --media-border: #ffffff38;
+  --media-text-shadow: 0 1px 4px #0008;
+  --blur-thin: blur(3px) saturate(150%);
+  --blur-regular: blur(12px) saturate(150%);
+  --blur-thick: blur(20px) saturate(150%);
+  --glass-blur: var(--blur-thin);
+  --glass-blur-strong: var(--blur-regular);
+  --glass-card-shadow: var(--depth-2);
+  /* Filled controls have their own glass. Keep the blue text of transparent selections independent. */
+  --action: rgb(7 8 12 / 80%);
+  --action-hover: rgb(7 8 12 / 88%);
+  --action-pressed: rgb(7 8 12 / 94%);
+  --action-ink: #ffffff;
+  --action-line: var(--media-border);
+  --action-shadow: inset 0 1px 1px #ffffff40, inset 0 -1px 1px #ffffff1a, var(--depth-1);
+  --control-glass: rgb(255 255 255 / 68%);
+  --selected-ink: #075bc9;
+  --selected-glass: var(--glass-refract), rgb(232 244 255 / 68%);
+  --tab-track: #e9ecf2;
+  --field-bg: #ffffff;
+  --field-border: #aeb6c5;
+  --disabled-bg: #e9ecf1;
+  --disabled-fg: #566276;
+  --page: #f8f8f9;
+  --panel: #fcfcfd;
+  --surface: #f0f0f2;
+  --line: #d9dce3;
+  --line-strong: #b5bdca;
+  --ink: #141416;
+  --quiet: #414653;
+  --accent: #174fb5;
+  --focus: #176cca;
+  --fg-tertiary: #475164;
+  --fg-quaternary: #596377;
+  --accent-pressed: #113e91;
+  --accent-fg: #ffffff;
+  --success: #146843;
+  --warning: #924900;
+  --danger: #b82335;
+  --danger-fg: #ffffff;
+  --ui-scrim: #11111456;
+  --surface-modal: rgb(252 252 253 / 96%);
+  --surface-popover: rgb(252 252 253 / 98%);
+  --bg-ambient: radial-gradient(ellipse 70% 95% at 80% 0%, #ccd9f161, transparent 76%),
+    radial-gradient(ellipse 65% 88% at 8% 80%, #c6e2ef69, transparent 74%);
+  --glass-rgb: 255 255 255;
+  --glass-surface: rgb(255 255 255 / 62%);
+  --glass-rim: rgb(255 255 255 / 80%);
+  --glass-bottom: rgb(255 255 255 / 96%);
+  --shadow-color: rgb(0 0 0 / 8%);
+  --shadow-color-strong: rgb(0 0 0 / 16%);
+  --depth-1: 0 1px 3px #0000000d, 0 2px 5px #00000008;
+  --depth-2: 0 8px 24px #0000000f, 0 2px 6px #0000000a;
+  --depth-3: 0 24px 60px #0002, 0 8px 18px #0000000d;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --control-glass: rgb(7 8 12 / 58%);
+  --action: var(--control-glass);
+  --action-hover: rgb(7 8 12 / 72%);
+  --action-pressed: rgb(7 8 12 / 86%);
+  --action-line: var(--line-strong);
+  --selected-ink: #82c1ff;
+  --selected-glass: linear-gradient(132deg, #ffffff20, transparent min(34%, 54px)), rgb(56 69 84 / 56%);
+  --tab-track: #303136;
+  --field-bg: #131418;
+  --field-border: #646875;
+  --disabled-bg: #35363c;
+  --disabled-fg: #b8becb;
+  --page: #1c1c1e;
+  --panel: #23242a;
+  --surface: #2b2c32;
+  --line: #42444e;
+  --line-strong: #606574;
+  --ink: #f8f9fc;
+  --quiet: #d6d9e2;
+  --accent: #9bc4ff;
+  --focus: #8bbfff;
+  --fg-tertiary: #bac4d5;
+  --fg-quaternary: #abb6c9;
+  --accent-pressed: #78b1ff;
+  --accent-fg: #101828;
+  --success: #80dfaf;
+  --warning: #ffcc85;
+  --danger: #ff9ca4;
+  --danger-fg: #310e14;
+  --ui-scrim: #0505098c;
+  --surface-modal: rgb(15 16 20 / 87%);
+  --surface-popover: rgb(19 20 25 / 93%);
+  /* 暗黑模式使用统一的暗灰色背景，避免蓝灰径向渐变干扰整体观感。 */
+  --bg-ambient: var(--page);
+  --glass-rgb: 42 45 55;
+  --glass-surface: rgb(42 45 55 / 56%);
+  --glass-rim: rgb(255 255 255 / 25%);
+  --glass-bottom: rgb(255 255 255 / 10%);
+  --shadow-color: #0003;
+  --shadow-color-strong: #0006;
+  --depth-1: 0 2px 5px #0003;
+  --depth-2: 0 8px 24px #0003, 0 2px 6px #0002;
+  --depth-3: 0 24px 60px #0006, 0 8px 18px #0003;
+}
+
+:root {
+  --bg-base: var(--page);
+  --bg-elevated: var(--panel);
+  --bg-sunken: var(--surface);
+  --surface-1: var(--page);
+  --surface-2: var(--panel);
+  --surface-3: var(--surface);
+  --surface-inset: color-mix(in srgb, var(--ink) 4%, transparent);
+  --fg: var(--ink);
+  --fg-secondary: var(--quiet);
+  --line-subtle: color-mix(in srgb, var(--ink) 10%, transparent);
+  --accent-hover: var(--focus);
+  --accent-tint: color-mix(in srgb, var(--focus) 7%, transparent);
+  --accent-tint-strong: color-mix(in srgb, var(--focus) 15%, transparent);
+  --accent-line: color-mix(in srgb, var(--focus) 35%, var(--line));
+  --success-tint: color-mix(in srgb, var(--success) 9%, var(--panel));
+  --success-line: color-mix(in srgb, var(--success) 30%, var(--line));
+  --warning-tint: color-mix(in srgb, var(--warning) 9%, var(--panel));
+  --warning-line: color-mix(in srgb, var(--warning) 30%, var(--line));
+  --danger-tint: color-mix(in srgb, var(--danger) 9%, var(--panel));
+  --danger-line: color-mix(in srgb, var(--danger) 30%, var(--line));
+  --progress-track: var(--line);
+  --progress-ink: var(--ink);
+  --progress-warning: var(--warning);
+  --fill: color-mix(in srgb, var(--ink) 12%, transparent);
+  --fill-secondary: color-mix(in srgb, var(--ink) 6%, transparent);
+  --fill-tertiary: color-mix(in srgb, var(--ink) 3%, transparent);
+  --glass-ultrathin: rgb(var(--glass-rgb) / 22%);
+  --glass-thin: rgb(var(--glass-rgb) / 40%);
+  --glass-regular: var(--glass-surface);
+  --glass-thick: rgb(var(--glass-rgb) / 92%);
+  --glass-surface-strong: rgb(var(--glass-rgb) / 80%);
+  --glass-panel: rgb(var(--glass-rgb) / 48%);
+  --glass-edge: inset 0 1px var(--glass-rim);
+  --glass-edge-strong: inset 0 1px 1px var(--glass-rim);
+  --glass-edge-bottom: inset 0 -1px 1px var(--glass-bottom);
+  --glass-inner: inset 0 0 0 1px var(--glass-rim);
+  --glass-sheen: linear-gradient(180deg, var(--glass-rim), transparent 26px);
+  --glass-refract: linear-gradient(132deg, var(--glass-rim), transparent 34%);
+  --depth-inset: inset 0 1px 3px var(--shadow-color);
+  --depth-inset-strong: inset 0 2px 5px var(--shadow-color);
+  --elev-1: var(--depth-1);
+  --elev-2: var(--depth-2);
+  --elev-3: var(--depth-3);
+  --ui-card-bg: var(--glass-surface);
+  --ui-card-line: var(--line);
+  --ui-card-hover-line: var(--line-strong);
+  --ui-card-hover-shadow: var(--depth-2);
+  --ui-hover-bg: var(--surface);
+  --ui-focus-ring: 0 0 0 3px var(--accent-tint-strong);
+  --silver-control: var(--glass-surface);
+  --silver-rim: var(--glass-edge),var(--glass-edge-bottom),var(--depth-1);
+  --silver-selected: var(--accent-tint-strong);
+  --silver-selected-shadow: var(--glass-edge), var(--depth-1);
+  --silver-frame: var(--glass-edge), var(--depth-1);
+  --neu-raised: var(--depth-1);
+  --neu-raised-sm: var(--depth-1);
+  --neu-inset: var(--depth-inset);
+  --neu-inset-sm: var(--depth-inset);
+  --neu-edge: var(--glass-edge);
+  --neu-edge-strong: var(--glass-edge-strong);
+  --neu-surface: var(--surface-2);
+  --neu-surface-flat: var(--surface-1);
+  --neu-inset-surface: var(--panel);
+  --neu-line: var(--line);
+}
+
+/* 旧页面沿用的语义变量 */
+:root[data-theme='dark'],
+:root[data-theme='light'] {
+  --body-bg: var(--bg-base);
+  --body-color: var(--fg);
+
+  /* 面板/卡片：扁平半透明材质，取消渐变 */
+  --panel-bg-gradient: var(--glass-thin);
+  --panel-border: var(--line);
+  --item-hover-bg: var(--glass-regular);
+  --item-border-color: var(--line-strong);
+
+  --input-bg: var(--fill-secondary);
+  --input-border: var(--line);
+
+  --modal-bg: var(--surface-modal);
+  --modal-header-border: var(--line);
+  --modal-footer-bg: transparent;
+
+  --btn-default-bg: var(--fill-secondary);
+  --btn-default-border: var(--line);
+  --btn-default-color: var(--fg);
+  --btn-default-hover-bg: var(--fill);
+
+  /* 旧变量在全站均以颜色形式参与 box-shadow 偏移量之后，
+     统一定义为颜色值 */
+  --shadow-light: var(--shadow-color);
+  --shadow-base: var(--shadow-color);
+  --shadow-heavy: var(--shadow-color-strong);
+
+  --placeholder-color: var(--fg-quaternary);
+  --text-secondary: var(--fg-secondary);
+  --text-tertiary: var(--fg-tertiary);
+  --text-label: var(--fg-secondary);
+  --icon-hover-bg: var(--fill-secondary);
+  --glass-bg: var(--glass-regular);
+  --glass-border: var(--line);
+  --gradient-border-bg: var(--glass-thin);
+  --divider-color: var(--line-subtle);
+}
+
+/* ============================================================
+   材质工具类
+   ============================================================ */
+
+/* 玻璃浮层：用于顶栏、侧栏、弹窗、悬浮条 */
+.glassSurface,
+.glass {
+  background: var(--glass-regular);
+  backdrop-filter: var(--blur-regular);
+  -webkit-backdrop-filter: var(--blur-regular);
+  border: 1px solid var(--line);
+}
+
+/* 卡片：不加模糊，避免长列表滚动时的合成开销 */
+.flatSurface {
+  background: var(--glass-thin);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+}

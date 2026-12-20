@@ -1,10 +1,13 @@
 import * as React from 'react';
 import { useState, useEffect } from 'react';
-import { Modal, Input, Button, Divider, Spin, Table, Select } from 'antd';
+import { Modal, Input, Divider, Spin, Table } from 'antd';
+import { Select } from './common/GlassSelect';
+import { Button } from './common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
 import { ImportOutlined, SwapOutlined, UserOutlined, RobotOutlined, CopyOutlined, RedoOutlined } from '@ant-design/icons';
 import { Scene, ApiProvider, PromptTemplate } from '../types';
-import { aiService } from '../services/aiService';
+import { aiService, type ScriptScene } from '../services/aiService';
+import ScriptGenerationModal, { ContinuitySwitch, TemplateDetails, type ScriptRequest } from './ScriptGenerationModal';
 import { loadApiProviders } from '../services/secureStorage';
 import { getAllPromptTemplates } from '../services/database';
 import { buildStructuredScenePrompt } from '../utils/scenePrompt';
@@ -15,12 +18,13 @@ const { TextArea } = Input;
 interface ScriptEditorModalProps {
   visible: boolean;
   scenes: Scene[];
+  projectName?: string;
   onClose: () => void;
-  onImport: (scenes: Scene[]) => void;
+  onImport: (scenes: Scene[], newProjectName?: string) => void;
 }
 
 // 将场景数组转换为文本格式
-const scenesToText = (scenes: Scene[]): string => {
+const scenesToText = (scenes: Pick<Scene, 'description' | 'character' | 'actionDescription' | 'dialogue' | 'narration'>[]): string => {
   return scenes.map((scene, index) => {
     const parts: string[] = [];
     parts.push(`【分镜 ${index + 1}】`);
@@ -36,7 +40,7 @@ const scenesToText = (scenes: Scene[]): string => {
 // 将文本解析回场景数组
 // 导入时清理所有正在进行的任务状态，避免状态不一致
 const textToScenes = (text: string, originalScenes: Scene[]): Scene[] => {
-  const blocks = text.split(/【分镜 \d+】/).filter(b => b.trim());
+  const blocks = text.trim().split(/^\s*【分镜\s*\d+】\s*$/m).filter(b => b.trim());
   
   return blocks.map((block, index) => {
     const original = originalScenes[index] || {
@@ -50,18 +54,14 @@ const textToScenes = (text: string, originalScenes: Scene[]): Scene[] => {
       status: 'pending' as const,
     };
     
-    const lines = block.trim().split('\n');
-    const parsed: Partial<Scene> = {};
-    
-    lines.forEach(line => {
-      if (line.startsWith('角色：')) parsed.character = line.replace('角色：', '').trim();
-      else if (line.startsWith('场景：')) {
-        parsed.description = line.replace('场景：', '').trim();
-      }
-      else if (line.startsWith('对话：')) parsed.dialogue = line.replace('对话：', '').trim();
-      else if (line.startsWith('旁白：')) parsed.narration = line.replace('旁白：', '').trim();
-      else if (line.startsWith('动作：')) parsed.actionDescription = line.replace('动作：', '').trim();
-    });
+    const fields = { 角色: 'character', 场景: 'description', 对话: 'dialogue', 旁白: 'narration', 动作: 'actionDescription' } as const;
+    const parsed = { character: '', description: '', dialogue: '', narration: '', actionDescription: '' };
+    let key: keyof typeof parsed = 'description';
+    for (const line of block.trim().split(/\r?\n/)) {
+      const match = line.match(/^\s*(角色|场景|对话|旁白|动作)\s*[:：]\s*(.*)$/);
+      if (match) key = fields[match[1] as keyof typeof fields];
+      parsed[key] += (parsed[key] ? '\n' : '') + (match ? match[2] : line);
+    }
 
     const structuredPrompt = buildStructuredScenePrompt({
       description: parsed.description || '',
@@ -105,10 +105,12 @@ interface CharacterName {
 const ScriptEditorModal: React.FC<ScriptEditorModalProps> = ({
   visible,
   scenes,
+  projectName,
   onClose,
   onImport,
 }) => {
   const [scriptText, setScriptText] = useState('');
+  const [editingName, setEditingName] = useState(projectName || '');
   const [oldCharacterName, setOldCharacterName] = useState('');
   const [newCharacterName, setNewCharacterName] = useState('');
   
@@ -121,7 +123,8 @@ const ScriptEditorModal: React.FC<ScriptEditorModalProps> = ({
   // 重新生成功能状态
   const [regenerateModalVisible, setRegenerateModalVisible] = useState(false);
   const [regenerateRequirement, setRegenerateRequirement] = useState('');
-  const [regenerating, setRegenerating] = useState(false);
+  const [request, setRequest] = useState<ScriptRequest>();
+  const [continuity, setContinuity] = useState(true);
   const [scriptTemplates, setScriptTemplates] = useState<PromptTemplate[]>([]);
   const [selectedScriptTemplateId, setSelectedScriptTemplateId] = useState<string | undefined>(undefined);
 
@@ -160,8 +163,9 @@ const ScriptEditorModal: React.FC<ScriptEditorModalProps> = ({
   useEffect(() => {
     if (visible && scenes) {
       setScriptText(scenesToText(scenes));
+      setEditingName(projectName || '');
     }
-  }, [visible, scenes]);
+  }, [visible, scenes, projectName]);
 
   // 替换角色名
   const handleReplaceCharacterName = () => {
@@ -184,12 +188,14 @@ const ScriptEditorModal: React.FC<ScriptEditorModalProps> = ({
     setNewCharacterName('');
   };
 
-  // 导入脚本到工作台
+  // 导入脚本到工作台（同时保存修改后的项目名称）
   const handleImport = () => {
     const parsedScenes = textToScenes(scriptText, scenes);
-    onImport(parsedScenes);
-    message.success('脚本已导入到工作台');
-    onClose();
+    if (!parsedScenes.length || parsedScenes.some(s => !s.description.trim())) {
+      message.warning('请确保每个分镜都包含场景描述');
+      return;
+    }
+    onImport(parsedScenes, editingName.trim());
   };
 
   // AI生成角色名
@@ -230,26 +236,19 @@ const ScriptEditorModal: React.FC<ScriptEditorModalProps> = ({
       return;
     }
 
-    setRegenerating(true);
-    try {
-      const result = await aiService.regenerateScript(scriptText, regenerateRequirement.trim(), {
-        providerId: selectedProviderId,
-        model: selectedModel,
-        template: selectedScriptTemplate,
-      });
-      if (result) {
-        setScriptText(result);
-        setRegenerateModalVisible(false);
-        setRegenerateRequirement('');
-        message.success('脚本已根据您的需求重新生成');
-      } else {
-        message.warning('生成结果为空，请重试');
-      }
-    } catch (error) {
-      message.error(`重新生成失败: ${error instanceof Error ? error.message : '请检查API配置'}`);
-    } finally {
-      setRegenerating(false);
-    }
+    setRequest({
+      title: editingName, source: scriptText, mode: 'narration', rewrite: true, continuity,
+      requirement: regenerateRequirement.trim(), template: selectedScriptTemplate,
+      providerId: selectedProviderId, model: selectedModel,
+    });
+  };
+
+  const applyRewrite = (result: ScriptScene[]) => {
+    setScriptText(scenesToText(result.map(s => ({ ...s, description: s.sceneDescription }))));
+    setRequest(undefined);
+    setRegenerateModalVisible(false);
+    setRegenerateRequirement('');
+    message.success('已填入编辑器，导入后保存到作品');
   };
 
   // 复制角色名到剪贴板
@@ -279,7 +278,7 @@ const ScriptEditorModal: React.FC<ScriptEditorModalProps> = ({
       dataIndex: 'name',
       key: 'name',
       width: 120,
-      render: (name: string) => <span style={{ fontWeight: 'bold', color: '#a855f7' }}>{name}</span>,
+      render: (name: string) => <span style={{ fontWeight: 500, color: 'var(--accent)' }}>{name}</span>,
     },
     {
       title: '描述',
@@ -350,6 +349,15 @@ return (
             <span className={styles.editorHeadChip}>{scriptText.trim().length} 字</span>
           </div>
         </div>
+        <div className={styles.projectNameField}>
+          <span className={styles.projectNameLabel}>项目名称</span>
+          <Input
+            placeholder="请输入项目名称"
+            value={editingName}
+            onChange={(e) => setEditingName(e.target.value)}
+            className={styles.projectNameInput}
+          />
+        </div>
 
         <div className={styles.editorBody}>
           <div className={`${styles.toolCard} ${styles.editorToolbarCompact}`}>
@@ -398,24 +406,23 @@ return (
               <div className={`${styles.toolbarGroup} ${styles.modelToolbarGroup}`}>
                 <span className={styles.compactLabel}>优化模型</span>
                 <Select
+                  label="优化平台"
                   size="small"
                   placeholder="平台"
                   value={selectedProviderId}
                   onChange={(val) => { setSelectedProviderId(val); setSelectedModel(undefined); }}
                   className={styles.toolbarProviderSelect}
-                  options={providers.map(p => ({ label: p.name, value: p.id }))}
+                  options={providers}
                 />
                 <Select
+                  label="优化模型"
                   size="small"
                   placeholder="模型"
                   value={selectedModel}
                   onChange={setSelectedModel}
                   className={styles.toolbarModelSelect}
-                  options={availableModels.map(m => ({ label: m.id, value: m.id }))}
+                  options={availableModels}
                   showSearch
-                  filterOption={(input, option) =>
-                    (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
-                  }
                 />
               </div>
             )}
@@ -504,6 +511,8 @@ return (
           </div>
         </Modal>
 
+        {visible && request && <ScriptGenerationModal request={request} onAccept={applyRewrite}
+          onClose={() => setRequest(undefined)} />}
         {/* 重新生成脚本弹窗 */}
         <Modal
           className={styles.assistModal}
@@ -529,15 +538,18 @@ return (
           <div className={styles.assistModalBody}>
           <div className={styles.regenerateContainer}>
             <p className={styles.regenerateHint}>
-              请输入您的优化需求，并选择提示词库中的脚本模板；系统已移除内置脚本模板，未选择模板时不会执行重新生成
+              选择脚本模板并说明要修改的部分。确认预览后，新稿才会填入编辑器。
             </p>
             <Select
+              label="脚本模板"
               placeholder={scriptTemplates.length > 0 ? '请选择脚本模板' : '请先在提示词库创建 script 类型模板'}
               value={selectedScriptTemplateId}
               onChange={setSelectedScriptTemplateId}
-              options={scriptTemplates.map(t => ({ label: t.name, value: t.id }))}
+              options={scriptTemplates}
               style={{ width: '100%', marginBottom: 12 }}
             />
+            <TemplateDetails template={selectedScriptTemplate} />
+            <ContinuitySwitch value={continuity} onChange={setContinuity} />
             <Input.TextArea
               placeholder="例如：增加更多对话场景、让反派角色更有深度、减少旁白增加动作描述、将节奏加快..."
               value={regenerateRequirement}
@@ -549,8 +561,8 @@ return (
               type="primary"
               icon={<RobotOutlined />}
               onClick={handleRegenerateScript}
-              loading={regenerating}
-              disabled={!selectedScriptTemplate}
+              loading={!!request}
+              disabled={!selectedScriptTemplate?.positive_prompt?.trim()}
               className={styles.regenerateSubmitButton}
             >
               开始重新生成

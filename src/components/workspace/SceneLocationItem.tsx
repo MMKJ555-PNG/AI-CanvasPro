@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { memo, useCallback } from 'react';
-import { Input, Button, Spin, Tag } from 'antd';
+import { Input, Spin, Tag } from 'antd';
+import { Button } from '../common/LiquidGlass';
 import { ThunderboltOutlined, PictureOutlined, ImportOutlined, EyeOutlined, SyncOutlined } from '@ant-design/icons';
 type SceneMode = 'standard' | 'multiview';
 import styles from './SceneLocationItem.module.css';

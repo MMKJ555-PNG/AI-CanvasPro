@@ -1,0 +1,106 @@
+/* Shared highlights and materials for the library, generator and settings cards. */
+.blue   { --tone: #2776ed; --light: #55d7fc; }
+.violet { --tone: #8551e8; --light: #d78bff; }
+.rose   { --tone: #d84280; --light: #ffa3bb; }
+.mint   { --tone: #09937f; --light: #55e4c0; }
+
+.wash {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 73% 72% at 3% -2%, color-mix(in srgb, var(--light) 58%, transparent), transparent),
+    radial-gradient(ellipse 86% 65% at 30% 0%, color-mix(in srgb, var(--tone) 41%, transparent), transparent),
+    var(--glass-panel);
+}
+
+/* A coloured backing slips out from behind a clear, etched tile. */
+.tile {
+  position: relative;
+  width: 43px;
+  height: 43px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-size: 22px;
+}
+.tile::before, .tile > :global(.anticon) {
+  position: absolute;
+  inset: 2px;
+  border-radius: 13px;
+}
+.tile::before {
+  content: '';
+  transform: translate(3px, -2px) rotate(15deg);
+  background: linear-gradient(145deg, var(--light), var(--tone) 78%);
+  box-shadow: 0 5px 11px color-mix(in srgb, var(--tone) 28%, transparent), inset 0 1px 2px #fffa;
+}
+.tile > :global(.anticon) {
+  display: grid;
+  place-items: center;
+  transform: translate(-2px, 2px) rotate(-7deg);
+  background: linear-gradient(143deg, #ffffff52, transparent 66%), color-mix(in srgb, var(--tone) 50%, transparent);
+  box-shadow: inset 0 0 0 1px #ffffff8a, inset 1px 1px 2px #fffb, inset -1px -2px 3px #ffffff54;
+  backdrop-filter: blur(4px);
+}
+.tile svg { filter: drop-shadow(0 1px 2px #20305838); }
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .tile::before, .tile > :global(.anticon) { transition: transform .38s var(--ease-out); }
+  :is(article, button):hover .tile::before { transform: translate(5px, -3px) rotate(23deg); }
+  :is(article, button):hover .tile > :global(.anticon) { transform: translate(-2px, 2px) rotate(0); }
+}
+
+
+/* Let individual card layouts override these defaults in any route load order. */
+:where(.surface) {
+  --glass-card-shadow: none;
+  position: relative;
+  isolation: isolate;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 80% 125% at 0 0, color-mix(in srgb, var(--light, #68bafe) 13%, transparent), transparent),
+    linear-gradient(130deg, var(--glass-surface-strong), var(--glass-panel));
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 1px 2px 3px #ffffff28, inset -1px -1px 3px #ffffff1c,
+    0 0 0 1px var(--line-subtle), 0 4px 8px #13295506, 0 10px 24px #17305b0c;
+}
+.surface :global(.studio-pane), .caption :global(.studio-pane) { overflow: clip; }
+
+:where(.caption) {
+  --glass-card-shadow: none;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 18px;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), inset 0 1px 2px #ffffff69, 0 4px 14px #0a162529;
+}
+/* Keep text legible before the renderer mounts and as tiles enter the viewport. */
+.caption:not(:has(:global(.studio-pane-surface))) {
+  background: var(--glass-surface-strong);
+  backdrop-filter: var(--blur-regular);
+}
+.captionText {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: -.02em;
+}
+
+.inset {
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line-subtle);
+  background:
+    radial-gradient(ellipse 92% 138% at 0 0, color-mix(in srgb, var(--tone, #438cf9) 10%, transparent), transparent),
+    var(--glass-surface);
+  box-shadow: var(--glass-edge-strong), var(--glass-edge-bottom), var(--depth-1);
+}

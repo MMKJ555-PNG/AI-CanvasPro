@@ -1,0 +1,150 @@
+.leftColList {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  overflow: hidden auto;
+  overflow-anchor: none;
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fill) transparent;
+}
+
+/* Keep the 106px stride in sync with the virtual list, including the gap. */
+.sceneThumb {
+  position: relative;
+  isolation: isolate;
+  height: 96px;
+  margin-bottom: 10px;
+  border-radius: 20px;
+  background: linear-gradient(125deg, var(--glass-surface-strong), var(--glass-panel));
+  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-edge-bottom),
+    0 0 0 1px var(--line-subtle), 0 3px 8px var(--shadow-color);
+}
+
+.sceneThumb > :global(.card-selection) {
+  background: var(--selected-glass);
+  border-color: var(--accent-line);
+  box-shadow: var(--glass-inner), var(--glass-edge-strong), var(--glass-edge-bottom), 0 3px 9px var(--shadow-color);
+}
+
+.select, .sceneMergeBtn {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 48px 10px 10px;
+  border-radius: inherit;
+  text-align: left;
+}
+.select:last-child { padding-right: 12px; }
+.select:focus-visible, .sceneMergeBtn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.frame {
+  --tone: #627fae;
+  --light: #abcdf0;
+  flex: 0 0 96px;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: linear-gradient(132deg, var(--glass-bottom), transparent 60%), var(--surface-inset);
+  box-shadow: 0 1px 3px var(--shadow-color);
+}
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line-subtle), inset 1px 1px 2px #ffffff50;
+}
+.frame img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.frame > span { scale: .82; }
+.sceneThumb[aria-current] .frame { --tone: #2776ed; --light: #55d7fc; }
+
+.info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.sceneThumb[aria-current] .title { color: var(--selected-ink); }
+.title :global(.anticon) { font-size: 13px; }
+.description {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--fg-tertiary);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sceneMergeCol {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
+  border-radius: var(--r-full);
+  background: var(--glass-surface);
+  box-shadow: var(--glass-edge-strong), 0 0 0 1px var(--line-subtle), var(--depth-1);
+}
+.sceneMergeBtn {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--fg-tertiary);
+  font-size: 11px;
+}
+.sceneMergeBtn:is(:hover, :focus-visible) {
+  background: var(--accent-tint-strong);
+  color: var(--selected-ink);
+}
+@media (hover: hover) {
+  .sceneThumb:not([aria-current]):hover {
+    box-shadow: var(--glass-inner), var(--glass-edge-bottom),
+      0 0 0 1px var(--line-strong), 0 5px 13px var(--shadow-color);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sceneThumb { transition: box-shadow var(--dur) var(--ease); }
+  .frame img { transition: transform .4s var(--ease-out); }
+  .select:hover .frame img { transform: scale(1.045); }
+  .sceneMergeBtn:active { transform: scale(.92); }
+}

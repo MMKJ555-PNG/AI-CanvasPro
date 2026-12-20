@@ -1,10 +1,10 @@
-import { atom } from 'recoil';
+import { atom, useRecoilState } from 'recoil';
 
 export type ThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'app-theme';
 const LEGACY_THEME_STORAGE_KEY = 'theme';
-const DEFAULT_THEME: ThemeMode = 'dark';
+const DEFAULT_THEME: ThemeMode = 'light';
 
 const isThemeMode = (value: string | null): value is ThemeMode => {
   return value === 'light' || value === 'dark';
@@ -13,6 +13,7 @@ const isThemeMode = (value: string | null): value is ThemeMode => {
 export const applyThemeToDocument = (theme: ThemeMode) => {
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
   }
 };
 
@@ -52,8 +53,18 @@ export const themeState = atom<ThemeMode>({
     ({ onSet }) => {
       onSet((newTheme) => {
         persistTheme(newTheme);
-        applyThemeToDocument(newTheme);
       });
     },
   ],
 });
+
+export function useThemeMode() {
+  const [mode, setMode] = useRecoilState(themeState);
+  function toggleTheme() {
+    const next = getNextThemeMode(mode);
+    // Ant reads the resolved CSS palette during render, before Recoil's onSet runs.
+    applyThemeToDocument(next);
+    setMode(next);
+  }
+  return [mode, toggleTheme] as const;
+}

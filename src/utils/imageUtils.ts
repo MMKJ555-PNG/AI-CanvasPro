@@ -2,6 +2,8 @@
  * 图片工具函数集合
  * 包含预加载、压缩、转换、缩略图等功能
  */
+// 在 Tauri 桌面端使用 plugin-http（绕过 WebView CORS）；浏览器端回退到全局 fetch
+import { fetch } from './httpClient';
 
 // 缩略图缓存（key: 原图src的前64字符hash, value: 缩略图dataURL）
 const thumbnailCache = new Map<string, string>();
@@ -128,45 +130,60 @@ export const createThumbnail = (
 
 /**
  * 预加载单张图片（带进度回调）
+ * 使用 httpClient.fetch：Tauri 桌面端经由 Rust 原生 HTTP 栈，绕过 WebView CORS 限制。
  * @param url 图片URL
  * @param onProgress 可选的进度回调
  * @returns Promise<string> 返回原始URL（图片已缓存到浏览器）
  */
 export const preloadImage = (url: string, onProgress?: (progress: number) => void): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', url, true);
-    xhr.responseType = 'blob';
-    
-    xhr.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) {
-        const progress = Math.round((event.loaded / event.total) * 100);
-        onProgress(progress);
+  return new Promise(async (resolve, reject) => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        reject(new Error(`Failed to preload image: ${response.status}`));
+        return;
       }
-    };
-    
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        // 创建 blob URL 并预加载到 Image 对象
-        const blob = xhr.response;
-        const blobUrl = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          URL.revokeObjectURL(blobUrl);
-          resolve(url);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(blobUrl);
-          reject(new Error(`Failed to decode image: ${url}`));
-        };
-        img.src = blobUrl;
+
+      let blob: Blob;
+      const contentLength = response.headers.get('Content-Length');
+      const total = contentLength ? parseInt(contentLength, 10) : 0;
+
+      // 有 Content-Length 且 body 可流式读取时，逐块读取并上报进度
+      if (total > 0 && response.body && onProgress) {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value as Uint8Array<ArrayBuffer>);
+            loaded += value.length;
+            onProgress(Math.min(Math.round((loaded / total) * 100), 99));
+          }
+        }
+        blob = new Blob(chunks);
       } else {
-        reject(new Error(`Failed to preload image: ${xhr.status}`));
+        // 无法流式读取时直接获取 blob（Tauri plugin-http 会缓冲完整响应）
+        blob = await response.blob();
       }
-    };
-    
-    xhr.onerror = () => reject(new Error(`Network error loading image: ${url}`));
-    xhr.send();
+
+      // 验证图片可以正常解码
+      const blobUrl = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(blobUrl);
+        if (onProgress) onProgress(100);
+        resolve(url);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        reject(new Error(`Failed to decode image: ${url}`));
+      };
+      img.src = blobUrl;
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error(`Network error loading image: ${url}`));
+    }
   });
 };
 
@@ -361,34 +378,40 @@ export const convertToBase64ForStorage = async (
   }
   
   // 如果是远程 URL，下载并转换
+  // 使用 httpClient.fetch：Tauri 桌面端经由 Rust 原生 HTTP 栈，绕过 WebView CORS 限制。
   if (isUrl(imageSource)) {
     try {
       console.log('[imageUtils] 开始下载远程图片:', imageSource.substring(0, 50) + '...');
-      
-      const xhr = new XMLHttpRequest();
-      xhr.open('GET', imageSource, true);
-      xhr.responseType = 'blob';
-      
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        xhr.onprogress = (event) => {
-          if (event.lengthComputable && onProgress) {
-            const progress = Math.round((event.loaded / event.total) * 100);
-            onProgress(progress);
+
+      const response = await fetch(imageSource);
+      if (!response.ok) {
+        throw new Error(`下载失败: ${response.status}`);
+      }
+
+      const contentLength = response.headers.get('Content-Length');
+      const total = contentLength ? parseInt(contentLength, 10) : 0;
+      let blob: Blob;
+
+      if (total > 0 && response.body && onProgress) {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value as Uint8Array<ArrayBuffer>);
+            loaded += value.length;
+            onProgress(Math.min(Math.round((loaded / total) * 100), 99));
           }
-        };
-        
-        xhr.onload = () => {
-          if (xhr.status === 200) {
-            resolve(xhr.response);
-          } else {
-            reject(new Error(`下载失败: ${xhr.status}`));
-          }
-        };
-        
-        xhr.onerror = () => reject(new Error('网络错误'));
-        xhr.send();
-      });
-      
+        }
+        blob = new Blob(chunks);
+      } else {
+        blob = await response.blob();
+      }
+
+      if (onProgress) onProgress(100);
+
       const base64 = await blobToBase64(blob);
       // 压缩后返回
       console.log('[imageUtils] 远程图片已下载，进行压缩...');
@@ -406,6 +429,110 @@ export const convertToBase64ForStorage = async (
 };
 
 /**
+ * 将任意图片来源（Base64 / blob: / http(s) URL）统一转换为 Blob。
+ * Base64 通过 atob 直接解码，避免 Tauri plugin-http 无法处理 data: URL 的问题。
+ * @param imageSource 图片来源
+ * @returns Promise<Blob>
+ */
+export const imageSourceToBlob = async (imageSource: string): Promise<Blob> => {
+  if (isBase64(imageSource)) {
+    // Base64 转 Blob
+    const parts = imageSource.split(',');
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
+    const byteString = atob(parts[1] || '');
+    const arrayBuffer = new ArrayBuffer(byteString.length);
+    const uint8Array = new Uint8Array(arrayBuffer);
+    for (let i = 0; i < byteString.length; i++) {
+      uint8Array[i] = byteString.charCodeAt(i);
+    }
+    return new Blob([uint8Array], { type: mimeType });
+  }
+  if (isUrl(imageSource) || imageSource.startsWith('blob:')) {
+    // blob: / asset: 只能由 WebView 自身解析；http(s) 在 Tauri 端经 plugin-http 绕过 CORS
+    const useBrowserFetch = imageSource.startsWith('blob:')
+      || /^asset:/i.test(imageSource)
+      || imageSource.startsWith('http://asset.localhost');
+    const response = useBrowserFetch
+      ? await globalThis.fetch(imageSource)
+      : await fetch(imageSource);
+    if (!response.ok) throw new Error(`下载失败: ${response.status}`);
+    return response.blob();
+  }
+  throw new Error('不支持的图片格式');
+};
+
+/**
+ * 将任意图片 Blob 重新编码为真正的 PNG Blob。
+ * AI 接口常返回 JPEG/WebP，这里用 canvas 解码后以 image/png 导出，
+ * 确保下载得到的是货真价实的 PNG（保留透明通道），而非仅改扩展名。
+ * 解码或编码失败时回退为原始 Blob。
+ * @param blob 原始图片 Blob
+ * @returns Promise<Blob> PNG 格式 Blob
+ */
+/** 依据文件头判断真实图片类型（防止把 HTML/JSON 当成图片保存） */
+export const detectImageKindFromBytes = (bytes: Uint8Array): 'png' | 'jpg' | 'gif' | 'webp' | 'bmp' | '' => {
+  if (!bytes || bytes.length < 12) return '';
+  const b = bytes;
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'gif';
+  if (b[0] === 0x42 && b[1] === 0x4d) return 'bmp';
+  // RIFF....WEBP
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46
+    && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'webp';
+  return '';
+};
+
+/** 读 Blob 头部判断是不是真图片；是则返回格式，否则返回空串 */
+export const detectImageKind = async (blob: Blob): Promise<'png' | 'jpg' | 'gif' | 'webp' | 'bmp' | ''> => {
+  try {
+    const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    return detectImageKindFromBytes(head);
+  } catch {
+    return '';
+  }
+};
+
+export const blobToPngBlob = async (blob: Blob): Promise<Blob> => {
+  // 已经是 PNG 则无需转换（但仍要保证真的是图片，见 detectImageKind）
+  if (blob.type === 'image/png' && await detectImageKind(blob)) return blob;
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('图片解码失败'));
+      image.src = objectUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return blob;
+    ctx.drawImage(img, 0, 0);
+    const pngBlob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((b) => resolve(b), 'image/png');
+    });
+    return pngBlob || blob;
+  } catch (error) {
+    console.warn('[imageUtils] PNG 转换失败，使用原始格式:', error);
+    return blob;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+};
+
+/**
+ * 清理文件名中 Windows/常见文件系统不允许的字符
+ * @param name 原始文件名（不含扩展名）
+ */
+export const sanitizeFileName = (name: string): string => {
+  const cleaned = (name || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/\s+/g, ' ').trim();
+  return cleaned || 'image';
+};
+
+/**
  * 保存图片到本地文件
  * @param imageSource 图片来源（URL 或 Base64）
  * @param filename 文件名（不含扩展名）
@@ -415,45 +542,13 @@ export const saveImageToLocalFile = async (
   filename: string = 'image'
 ): Promise<void> => {
   try {
-    let blob: Blob;
-    
-    if (isBase64(imageSource)) {
-      // Base64 转 Blob
-      const parts = imageSource.split(',');
-      const mimeMatch = parts[0].match(/:(.*?);/);
-      const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
-      const byteString = atob(parts[1]);
-      const arrayBuffer = new ArrayBuffer(byteString.length);
-      const uint8Array = new Uint8Array(arrayBuffer);
-      for (let i = 0; i < byteString.length; i++) {
-        uint8Array[i] = byteString.charCodeAt(i);
-      }
-      blob = new Blob([uint8Array], { type: mimeType });
-    } else if (isUrl(imageSource) || imageSource.startsWith('blob:')) {
-      // 从 URL 获取 Blob
-      const response = await fetch(imageSource);
-      blob = await response.blob();
-    } else {
-      throw new Error('不支持的图片格式');
-    }
-    
-    // 获取文件扩展名
-    const mimeType = blob.type || 'image/png';
-    const ext = mimeType.split('/')[1] || 'png';
-    
-    // 创建下载链接
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${filename}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    
-    console.log('[imageUtils] 图片已保存到本地:', `${filename}.${ext}`);
+    // 统一走 saveImageToLocal：桌面端由 Rust 落盘，不再依赖 WebView 的 <a download>（会被静默吞掉）
+    const { saveImageToLocal } = await import('./saveImageLocal');
+    const result = await saveImageToLocal(imageSource, filename);
+    console.log('[imageUtils] 图片已保存:', result.path || result.fileName);
+    return;
   } catch (error) {
-    console.error('[imageUtils] 保存图片到本地失败:', error);
+    console.error('[imageUtils] 保存图片失败', error);
     throw error;
   }
 };

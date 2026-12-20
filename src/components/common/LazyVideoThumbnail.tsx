@@ -13,7 +13,7 @@ interface LazyVideoThumbnailProps {
 
 const baseContainerStyle: React.CSSProperties = {
   position: 'relative',
-  backgroundColor: '#1a1a2e',
+  backgroundColor: 'var(--bg-sunken)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -155,7 +155,7 @@ const LazyVideoThumbnail: React.FC<LazyVideoThumbnailProps> = memo(({
           {showPlayIcon && <PlayCircleOutlined style={playIconStyleConst} />}
         </>
       ) : (
-        <div style={{ color: '#666', fontSize: '12px' }}>
+        <div style={{ color: 'var(--fg-tertiary)', fontSize: '12px' }}>
           {hasError ? '加载失败' : isLoading ? '生成缩略图...' : '视频'}
         </div>
       )}

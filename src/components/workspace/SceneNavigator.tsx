@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { Button, Popconfirm, Empty, Select, Checkbox } from 'antd';
+import { Popconfirm, Empty, Checkbox } from 'antd';
+import { Select } from '../common/GlassSelect';
+import { CardSelection, GlassChoiceGroup, Button } from '../common/LiquidGlass';
 import { PlusOutlined, DeleteOutlined, DragOutlined } from '@ant-design/icons';
 import { LazyImage, LazyVideoThumbnail } from '../common';
 import { Scene } from '../../types';
@@ -21,6 +23,10 @@ const SceneNavigator: React.FC<SceneNavigatorProps> = ({
   onAddScene,
   onDeleteScene,
 }) => {
+  const referenceOptions = React.useMemo(
+    () => scenes.map((scene, index) => ({ label: `分镜_${index + 1}`, value: scene.id })),
+    [scenes],
+  );
   return (
     <div className={styles.container}>
       <div className={styles.header}>
@@ -35,7 +41,7 @@ const SceneNavigator: React.FC<SceneNavigatorProps> = ({
         </Button>
       </div>
 
-      <div className={styles.sceneList}>
+      <GlassChoiceGroup label="分镜列表" value={activeSceneId} className={styles.sceneList}>
         {scenes.length === 0 ? (
           <Empty
             description="暂无分镜"
@@ -47,8 +53,10 @@ const SceneNavigator: React.FC<SceneNavigatorProps> = ({
             <div
               key={scene.id}
               className={`${styles.sceneItem} ${activeSceneId === scene.id ? styles.active : ''}`}
+              aria-current={activeSceneId === scene.id ? true : undefined}
               onClick={() => onSelectScene(scene.id)}
             >
+              {activeSceneId === scene.id && <CardSelection />}
               {/* 顶部：标题 + 场景标签 */}
               <div className={styles.sceneHeader}>
                 <div className={styles.sceneTitle}>
@@ -63,11 +71,12 @@ const SceneNavigator: React.FC<SceneNavigatorProps> = ({
                 <Checkbox className={styles.checkbox} onClick={(e) => e.stopPropagation()} />
                 <span className={styles.refLabel}>参考</span>
                 <Select
+                  label="参考分镜"
                   size="small"
                   placeholder="分镜_1"
                   className={styles.refSelect}
                   onClick={(e) => e.stopPropagation()}
-                  options={scenes.map((s, i) => ({ label: `分镜_${i + 1}`, value: s.id }))}
+                  options={referenceOptions}
                   value={scene.referenceSceneId}
                 />
               </div>
@@ -129,7 +138,7 @@ const SceneNavigator: React.FC<SceneNavigatorProps> = ({
             </div>
           ))
         )}
-      </div>
+      </GlassChoiceGroup>
     </div>
   );
 };

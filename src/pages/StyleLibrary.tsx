@@ -1,14 +1,18 @@
 import * as React from 'react';
 import { useEffect, useState, useCallback, memo } from 'react';
-import { Card, Button, Modal, Input, Empty, Spin, Row, Col, Popconfirm, Upload } from 'antd';
+import { Modal, Input, Upload } from 'antd';
+import { Button, ThinkingIndicator } from '../components/common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
-import { PlusOutlined, DeleteOutlined, EditOutlined, UploadOutlined, RobotOutlined, EyeOutlined, FormatPainterOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, UploadOutlined, RobotOutlined, EyeOutlined } from '@ant-design/icons';
 import { v4 as uuidv4 } from 'uuid';
 import { getAllStyles, saveStyle, deleteStyle as deleteStyleFromDB } from '../services/database';
 import { saveMedia, deleteMedia } from '../services/mediaService';
 import { aiService } from '../services/aiService';
+import { fetch } from '../utils/httpClient';
 import { Style } from '../types';
-import { createThumbnail } from '../utils/imageUtils';
+import { ReferenceCard } from '../components/layout/LibraryCard';
+import cards from '../components/layout/LibraryCard.module.css';
+import { LibraryPage, EmptyPanel } from '../components/layout/LibraryPage';
 import styles from './StyleLibrary.module.css';
 
 const { TextArea } = Input;
@@ -22,69 +26,12 @@ interface StyleCardItemProps {
 }
 
 const StyleCardItem = memo<StyleCardItemProps>(({ style: styleItem, onPreview, onEdit, onDelete }) => {
-  const [thumb, setThumb] = useState('');
-
-  useEffect(() => {
-    if (styleItem.referenceImage) {
-      createThumbnail(styleItem.referenceImage, 300, 0.7).then(setThumb);
-    }
-  }, [styleItem.referenceImage]);
-
   return (
-    <Col xs={24} sm={12} md={8} lg={6}>
-      <Card
-        hoverable
-        className={styles.styleCard}
-        cover={
-          <div 
-            className={styles.cardCover}
-            onClick={() => styleItem.referenceImage ? onPreview(styleItem.referenceImage) : undefined}
-            style={{ cursor: styleItem.referenceImage ? 'pointer' : 'default' }}
-          >
-            {thumb ? (
-              <img src={thumb} alt={styleItem.name} />
-            ) : (
-              <div className={styles.noImagePlaceholder}>
-                <FormatPainterOutlined style={{ fontSize: 36, opacity: 0.3 }} />
-              </div>
-            )}
-            <div className={styles.cardCoverBadge}>{thumb ? '风格预览' : '风格封面'}</div>
-            <div className={styles.styleName}>{styleItem.name}</div>
-          </div>
-        }
-        actions={[
-          <EditOutlined key="edit" onClick={() => onEdit(styleItem)} />,
-          <Popconfirm
-            key="delete"
-            title="确定删除此风格？"
-            onConfirm={() => onDelete(styleItem.id)}
-            okText="确定"
-            cancelText="取消"
-          >
-            <DeleteOutlined />
-          </Popconfirm>,
-        ]}
-      >
-        <div className={styles.styleCardBody}>
-          <div className={styles.styleCardTitleRow}>
-            <div className={styles.styleCardTitle}>{styleItem.name}</div>
-            <span className={styles.styleCardChip}>{thumb ? '有参考图' : '无参考图'}</span>
-          </div>
-          <div className={styles.styleCardDesc}>{styleItem.description || '暂无描述'}</div>
-          <div className={styles.styleMetaRow}>
-            <span className={styles.styleMetaItem}>{thumb ? '可预览' : '纯文字风格'}</span>
-            <span className={styles.styleMetaItem}>风格设定</span>
-          </div>
-        </div>
-      </Card>
-    </Col>
+    <ReferenceCard kind="style" name={styleItem.name} image={styleItem.referenceImage}
+      onPreview={() => onPreview(styleItem.referenceImage)}
+      onEdit={() => onEdit(styleItem)} onDelete={() => onDelete(styleItem.id)} />
   );
-}, (prev, next) => (
-  prev.style.id === next.style.id &&
-  prev.style.name === next.style.name &&
-  prev.style.description === next.style.description &&
-  prev.style.referenceImage === next.style.referenceImage
-));
+});
 
 StyleCardItem.displayName = 'StyleCardItem';
 
@@ -154,9 +101,7 @@ const StyleLibrary: React.FC = () => {
     };
 
     try {
-      await saveStyle(newStyle);
-      
-      // 同时保存参考图到媒体服务（持久化存储）
+      // 同时保存参考图到媒体服务（持久化存储）；先存媒体再存风格，确保生成时一定能取到参考图
       if (formData.referenceImage || formData.referenceImageBlob) {
         try {
           await saveMedia('style', styleId, formData.referenceImageBlob || formData.referenceImage);
@@ -165,7 +110,8 @@ const StyleLibrary: React.FC = () => {
           console.warn('[StyleLibrary] 保存参考图到媒体服务失败:', mediaError);
         }
       }
-      
+      await saveStyle(newStyle);
+
       setStyleList([...styleList, newStyle]);
       setModalVisible(false);
       resetForm();
@@ -191,9 +137,7 @@ const StyleLibrary: React.FC = () => {
     };
 
     try {
-      await saveStyle(updatedStyle);
-      
-      // 如果参考图有更新，同时更新媒体服务
+      // 如果参考图有更新，先更新媒体服务，再保存风格，确保生成时能取到最新参考图
       if (formData.referenceImage || formData.referenceImageBlob) {
         try {
           await saveMedia('style', editingStyle.id, formData.referenceImageBlob || formData.referenceImage);
@@ -202,7 +146,8 @@ const StyleLibrary: React.FC = () => {
           console.warn('[StyleLibrary] 更新参考图到媒体服务失败:', mediaError);
         }
       }
-      
+      await saveStyle(updatedStyle);
+
       setStyleList(styleList.map(s => s.id === updatedStyle.id ? updatedStyle : s));
       setModalVisible(false);
       resetForm();
@@ -219,7 +164,7 @@ const StyleLibrary: React.FC = () => {
     setPreviewVisible(true);
   }, []);
 
-  const handleDeleteStyle = async (styleId: string) => {
+  const handleDeleteStyle = useCallback(async (styleId: string) => {
     try {
       await deleteStyleFromDB(styleId);
       
@@ -230,13 +175,13 @@ const StyleLibrary: React.FC = () => {
         console.warn('[StyleLibrary] 删除媒体服务中的参考图失败:', mediaError);
       }
       
-      setStyleList(styleList.filter(s => s.id !== styleId));
+      setStyleList(prev => prev.filter(s => s.id !== styleId));
       message.success('风格已删除');
     } catch (error) {
       message.error('删除风格失败');
       console.error(error);
     }
-  };
+  }, []);
 
   const handleGenerateImage = async () => {
     if (!formData.description.trim()) {
@@ -314,7 +259,7 @@ const StyleLibrary: React.FC = () => {
     return false;
   };
 
-  const openEditModal = (style: Style) => {
+  const openEditModal = useCallback((style: Style) => {
     setEditingStyle(style);
     setFormData({
       name: style.name,
@@ -323,7 +268,7 @@ const StyleLibrary: React.FC = () => {
       referenceImageBlob: style.referenceImageBlob
     });
     setModalVisible(true);
-  };
+  }, []);
 
   const openCreateModal = () => {
     resetForm();
@@ -333,56 +278,33 @@ const StyleLibrary: React.FC = () => {
   if (loading) {
     return (
       <div className={styles.loadingContainer}>
-        <Spin size="large" />
+        <ThinkingIndicator />
       </div>
     );
   }
 
   return (
-    <div className={styles.container}>
-      <div className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTitleRow}>
-            <h1>风格库</h1>
-            <span className={styles.heroCount}>{styleList.length}</span>
-          </div>
-          <p className={styles.heroSubtle}>统一管理画面风格、参考图与描述资产</p>
-        </div>
-        <div className={styles.heroActions}>
-          <div className={styles.heroStat}>
-            <span>已保存风格</span>
-            <strong>{styleList.length}</strong>
-          </div>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-            新建风格
-          </Button>
-        </div>
-      </div>
-
+    <LibraryPage
+      title="风格库" count={styleList.length}
+      description="统一管理画面风格、参考图与描述资产"
+      summary={<>已保存风格<strong>{styleList.length}</strong></>}
+      actions={<>
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>新建风格</Button>
+      </>}
+    >
       {styleList.length === 0 ? (
-        <div className={styles.emptyPanel}>
-          <Empty
-            description="还没有任何风格"
-            className={styles.empty}
-          >
-            <Button type="primary" onClick={openCreateModal}>
-              创建第一个风格
-            </Button>
-          </Empty>
-        </div>
+        <EmptyPanel kind="style" description="还没有任何风格" action="创建第一个风格" onCreate={openCreateModal} />
       ) : (
-        <div className={styles.sectionPanel}>
-          <Row gutter={[24, 24]} className={styles.gridRow}>
-            {styleList.map(styleItem => (
-              <StyleCardItem
-                key={styleItem.id}
-                style={styleItem}
-                onPreview={handlePreviewImage}
-                onEdit={openEditModal}
-                onDelete={handleDeleteStyle}
-              />
-            ))}
-          </Row>
+        <div className={cards.referenceGrid}>
+          {styleList.map(styleItem => (
+            <StyleCardItem
+              key={styleItem.id}
+              style={styleItem}
+              onPreview={handlePreviewImage}
+              onEdit={openEditModal}
+              onDelete={handleDeleteStyle}
+            />
+          ))}
         </div>
       )}
 
@@ -544,7 +466,7 @@ const StyleLibrary: React.FC = () => {
           </div>
         )}
       </Modal>
-    </div>
+    </LibraryPage>
   );
 };
 

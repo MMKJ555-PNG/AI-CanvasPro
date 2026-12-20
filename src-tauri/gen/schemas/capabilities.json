@@ -1,1 +1,1 @@
-{}
+{"default":{"identifier":"default","description":"默认权限：允许应用直连任意 API（绕过 WebView CORS）","local":true,"windows":["main"],"permissions":["core:default","opener:default","updater:default",{"identifier":"http:default","allow":[{"url":"https://*"},{"url":"http://*"},{"url":"https://*:*"},{"url":"http://*:*"}]}]},"doubao-canvas-remote":{"identifier":"doubao-canvas-remote","description":"允许豆包画布窗口（远程页面）通过 IPC 回传画布结果","remote":{"urls":["https://www.doubao.com/*","https://*.doubao.com/*"]},"local":true,"windows":["doubao-canvas"],"permissions":["core:default"]}}

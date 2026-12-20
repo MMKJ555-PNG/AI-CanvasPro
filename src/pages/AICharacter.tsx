@@ -1,18 +1,28 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import { useState, useEffect, useMemo } from 'react';
-import { Input, Button, Card, Spin, Popconfirm, Select, Space, Modal, Upload, Empty, Tag } from 'antd';
+import { Input, Space, Modal, Upload, Tooltip } from 'antd';
+import { Select } from '../components/common/GlassSelect';
+import { Button, GlassControl } from '../components/common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
-import { SendOutlined, LoadingOutlined, DeleteOutlined, ImportOutlined, ThunderboltOutlined, PlusOutlined, CloseOutlined, CopyOutlined, DownloadOutlined, UserOutlined, AppstoreOutlined, ClockCircleOutlined, SettingOutlined, ApiOutlined, ClearOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { SendOutlined, LoadingOutlined, DeleteOutlined, ImportOutlined, ThunderboltOutlined, PlusOutlined, CopyOutlined, DownloadOutlined, PictureOutlined, ClearOutlined, ExclamationCircleOutlined, FormatPainterOutlined, RobotOutlined } from '@ant-design/icons';
 import { useRecoilState } from 'recoil';
 import { v4 as uuidv4 } from 'uuid';
 import { aiService, CharacterPromptTemplatePreset } from '../services/aiService';
 import { preloadImage } from '../utils/imageUtils';
-import { downloadToDir, saveDirHandle } from '../utils/downloadHelper';
-import { saveCharacter, openDatabase, getAllStyles } from '../services/database';
+import { fetch } from '../utils/httpClient';
+import { saveImageToLocal, notifySaveResult } from '../utils/saveImageLocal';
+import { saveCharacter, openDatabase, getAllStyles, getAllPromptTemplates } from '../services/database';
 import { saveMedia, getMedia } from '../services/mediaService';
 import { loadApiProviders } from '../services/secureStorage';
+import { IMAGE_PARAMS_APPLIED_EVENT, getActiveImageParams, toCharacterRatio } from '../services/imageParamProfiles';
+import { modelSupportsImageSize } from '../services/imageModelProfiles';
+import { findProviderForModel, parseModelValue } from '../utils/modelCatalog';
 import { characterListState } from '../store/projectStore';
-import { Character, Style, ApiProvider, ProviderModel } from '../types';
+import { Character, Style, ApiProvider, PromptTemplate } from '../types';
+import AIRoleRecognitionModal from '../components/AIRoleRecognitionModal';
+import { ReferenceTile, TaskAction, TaskCard, TaskRail } from '../components/layout/GenerationCards';
+import generation from '../components/layout/GenerationCards.module.css';
+import finish from '../components/layout/CardFinish.module.css';
 import styles from './AICharacter.module.css';
 
 interface GeneratedCharacter {
@@ -28,9 +38,13 @@ interface GeneratedCharacter {
 
 const aspectRatioOptions = [
   { label: '16:9 横屏', value: '16:9' },
-  { label: '3:4 竖版', value: '3:4' },
-  { label: '4:3 横版', value: '4:3' },
   { label: '9:16 手机竖屏', value: '9:16' },
+  { label: '4:3 横版', value: '4:3' },
+  { label: '3:4 竖版', value: '3:4' },
+  { label: '1:1 方形', value: '1:1' },
+  { label: '3:2 标准', value: '3:2' },
+  { label: '2:3 肖像', value: '2:3' },
+  { label: '21:9 超宽', value: '21:9' },
 ];
 
 const imageSizeOptions = [
@@ -58,6 +72,36 @@ const characterTemplateOptions: Array<{ label: string; value: CharacterPromptTem
   { label: '艺术身份板模板', value: 'identity_board' },
 ];
 
+interface CardActions {
+  handleDelete: (id: string) => void;
+  handleRetry: (character: GeneratedCharacter) => void;
+  handleOpenCardPreview: (character: GeneratedCharacter) => void;
+  handleImportToLibrary: (character: GeneratedCharacter) => void;
+}
+
+const CharacterTaskCard = React.memo(function CharacterTaskCard({ character, actions }: {
+  character: GeneratedCharacter;
+  actions: React.MutableRefObject<CardActions>;
+}) {
+  return (
+    <TaskCard status={character.status} prompt={character.prompt} image={character.imageUrl}
+      progress={character.loadingProgress} date={new Date(character.createdAt).toLocaleDateString()}
+      format={[character.aspectRatio, character.imageSize].filter(Boolean).join(' · ')}
+      onPreview={() => actions.current.handleOpenCardPreview(character)}>
+      {character.status === 'completed' && (
+        <>
+          <TaskAction label="导入角色库" onClick={() => actions.current.handleImportToLibrary(character)}><ImportOutlined /></TaskAction>
+          <TaskAction label="查看大图" onClick={() => actions.current.handleOpenCardPreview(character)}><PictureOutlined /></TaskAction>
+        </>
+      )}
+      {character.status === 'failed' && (
+        <TaskAction label="重试" onClick={() => actions.current.handleRetry(character)}><SendOutlined /></TaskAction>
+      )}
+      <TaskAction label="删除" danger onClick={() => actions.current.handleDelete(character.id)}><DeleteOutlined /></TaskAction>
+    </TaskCard>
+  );
+});
+
 const AICharacter: React.FC = () => {
   // 从 localStorage 加载持久化的提示词和参数
   const [prompt, setPrompt] = useState(() => {
@@ -78,12 +122,11 @@ const AICharacter: React.FC = () => {
   const [customImages, setCustomImages] = useState<string[]>([]);
   const [previewImage, setPreviewImage] = useState<string>('');
   const [previewVisible, setPreviewVisible] = useState(false);
-  const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [roleRecognitionOpen, setRoleRecognitionOpen] = useState(false);
   
   // 角色卡片预览弹窗状态
   const [cardPreviewVisible, setCardPreviewVisible] = useState(false);
   const [previewCharacter, setPreviewCharacter] = useState<GeneratedCharacter | null>(null);
-  const [activeTab, setActiveTab] = useState<'generate' | 'history'>(() => (localStorage.getItem('ac_tab') as any) || 'generate');
   const [clearAllModalOpen, setClearAllModalOpen] = useState(false);
   
   // 风格选择状态
@@ -95,27 +138,168 @@ const AICharacter: React.FC = () => {
     const saved = localStorage.getItem(TEMPLATE_PRESET_STORAGE_KEY);
     return saved === 'identity_board' ? 'identity_board' : 'four_view';
   });
+  // 提示词库"角色生成"类型模板（方案A：与内置预设并列展示）
+  const [libCharTemplates, setLibCharTemplates] = useState<PromptTemplate[]>([]);
+  const templateOptions = useMemo(() => [
+    ...characterTemplateOptions,
+    ...(libCharTemplates.length ? [{
+      label: '提示词库模板',
+      options: libCharTemplates.map(t => ({ label: t.name, value: 'lib:' + t.id })),
+    }] : []),
+  ], [libCharTemplates]);
+  const [libSelectedTemplateId, setLibSelectedTemplateId] = useState<string | undefined>(() => localStorage.getItem('ac_lib_char_template') || undefined);
+
+  useEffect(() => {
+    getAllPromptTemplates()
+      .then(tpls => {
+        const chars = tpls.filter(t => t.type === 'character');
+        setLibCharTemplates(chars);
+        // 恢复的模板已被删除时清空选择，避免 Select 显示裸 id
+        setLibSelectedTemplateId(prev => {
+          if (prev && !chars.some(t => t.id === prev)) {
+            localStorage.removeItem('ac_lib_char_template');
+            return undefined;
+          }
+          return prev;
+        });
+      })
+      .catch(() => setLibCharTemplates([]));
+  }, []);
 
   // 模型配置
   const [providers, setProviders] = useState<ApiProvider[]>([]);
   const [selPlatformId, setSelPlatformId] = useState<string | undefined>(() => localStorage.getItem('ac_platform') || undefined);
+  const [selImagePlatformId, setSelImagePlatformId] = useState<string | undefined>(() => localStorage.getItem('ac_image_platform') || undefined);
+  const [selTextPlatformId, setSelTextPlatformId] = useState<string | undefined>(() => localStorage.getItem('ac_text_platform') || undefined);
   const [selImageModel, setSelImageModel] = useState<string | undefined>(() => localStorage.getItem('ac_image_model') || undefined);
   const [selTextModel, setSelTextModel] = useState<string | undefined>(() => localStorage.getItem('ac_text_model') || undefined);
 
-  const selPlatform = useMemo(() => providers.find(p => p.id === selPlatformId), [providers, selPlatformId]);
-  // 分类模型列表（其它类别在所有选择器中出现）
-  const imageModels = useMemo(() => {
-    if (!selPlatform) return [];
-    const seen = new Set<string>(); const r: ProviderModel[] = [];
-    selPlatform.models.forEach(m => { if ((m.category === 'image' || m.category === 'other') && !seen.has(m.id)) { seen.add(m.id); r.push(m); } });
-    return r;
-  }, [selPlatform]);
-  const textModels = useMemo(() => {
-    if (!selPlatform) return [];
-    const seen = new Set<string>(); const r: ProviderModel[] = [];
-    selPlatform.models.forEach(m => { if ((m.category === 'text' || m.category === 'other') && !seen.has(m.id)) { seen.add(m.id); r.push(m); } });
-    return r;
-  }, [selPlatform]);
+  // 跨平台模型目录：图像 / 推理分别选择，可来自不同平台
+  const enabledProviders = useMemo(() => providers.filter(p => p.enabled !== false), [providers]);
+  // 模型 → 平台（选择时记录，可区分同名模型）
+  const [modelProviderMap, setModelProviderMap] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('ac_model_provider_map') || '{}') || {}; } catch { return {}; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('ac_model_provider_map', JSON.stringify(modelProviderMap)); } catch { /* ignore */ }
+  }, [modelProviderMap]);
+  // 图像 / 文本 各自先选 API 平台，再选该平台的模型
+  const imagePlatformOptions = useMemo(
+    () => enabledProviders
+      .filter(p => (p.models || []).some(m => m.category === 'image'))
+      .map(p => ({ label: p.name, value: p.id })),
+    [enabledProviders],
+  );
+  const textPlatformOptions = useMemo(
+    () => enabledProviders
+      .filter(p => (p.models || []).some(m => m.category === 'text'))
+      .map(p => ({ label: p.name, value: p.id })),
+    [enabledProviders],
+  );
+  const imageModelOptions = useMemo(() => {
+    const provider = enabledProviders.find(p => p.id === selImagePlatformId);
+    return (provider?.models || [])
+      .filter(m => m.category === 'image')
+      .map(m => ({ label: m.name || m.id, value: provider!.id + '::' + m.id }));
+  }, [enabledProviders, selImagePlatformId]);
+  const textModelOptions = useMemo(() => {
+    const provider = enabledProviders.find(p => p.id === selTextPlatformId);
+    return (provider?.models || [])
+      .filter(m => m.category === 'text')
+      .map(m => ({ label: m.name || m.id, value: provider!.id + '::' + m.id }));
+  }, [enabledProviders, selTextPlatformId]);
+
+  // 平台默认值：已选模型所属平台 > 第一个有该类型模型的平台
+  useEffect(() => {
+    if (!enabledProviders.length) return;
+    if (!selImagePlatformId) {
+      const fromModel = selImageModel ? findProviderForModel(enabledProviders, selImageModel, modelProviderMap[selImageModel]) : undefined;
+      const target = fromModel || enabledProviders.find(p => (p.models || []).some(m => m.category === 'image'));
+      if (target) {
+        setSelImagePlatformId(target.id);
+        if (!selImageModel) {
+          const first = (target.models || []).find(m => m.category === 'image');
+          if (first) {
+            setSelImageModel(first.id);
+            setModelProviderMap(prev => (prev[first.id] === target.id ? prev : { ...prev, [first.id]: target.id }));
+          }
+        }
+      }
+    }
+    if (!selTextPlatformId) {
+      const fromModel = selTextModel ? findProviderForModel(enabledProviders, selTextModel, modelProviderMap[selTextModel]) : undefined;
+      const target = fromModel || enabledProviders.find(p => (p.models || []).some(m => m.category === 'text'));
+      if (target) {
+        setSelTextPlatformId(target.id);
+        if (!selTextModel) {
+          const first = (target.models || []).find(m => m.category === 'text');
+          if (first) {
+            setSelTextModel(first.id);
+            setModelProviderMap(prev => (prev[first.id] === target.id ? prev : { ...prev, [first.id]: target.id }));
+          }
+        }
+      }
+    }
+  }, [enabledProviders, selImagePlatformId, selTextPlatformId, selImageModel, selTextModel, modelProviderMap]);
+
+  // 已选平台但模型为空/不属于该平台时，自动选中该平台第一个对应模型
+  useEffect(() => {
+    if (!enabledProviders.length) return;
+    if (selImagePlatformId) {
+      const provider = enabledProviders.find(p => p.id === selImagePlatformId);
+      const models = (provider?.models || []).filter(m => m.category === 'image');
+      if (models.length && !models.some(m => m.id === selImageModel)) {
+        setSelImageModel(models[0].id);
+        setModelProviderMap(prev => (prev[models[0].id] === selImagePlatformId ? prev : { ...prev, [models[0].id]: selImagePlatformId }));
+      }
+    }
+    if (selTextPlatformId) {
+      const provider = enabledProviders.find(p => p.id === selTextPlatformId);
+      const models = (provider?.models || []).filter(m => m.category === 'text');
+      if (models.length && !models.some(m => m.id === selTextModel)) {
+        setSelTextModel(models[0].id);
+        setModelProviderMap(prev => (prev[models[0].id] === selTextPlatformId ? prev : { ...prev, [models[0].id]: selTextPlatformId }));
+      }
+    }
+  }, [enabledProviders, selImagePlatformId, selImageModel, selTextPlatformId, selTextModel]);
+
+  useEffect(() => {
+    try {
+      if (selImagePlatformId) localStorage.setItem('ac_image_platform', selImagePlatformId);
+      if (selTextPlatformId) localStorage.setItem('ac_text_platform', selTextPlatformId);
+    } catch { /* ignore */ }
+  }, [selImagePlatformId, selTextPlatformId]);
+
+  const handleChangePlatform = (providerId: string | undefined, kind: 'image' | 'text') => {
+    const provider = enabledProviders.find(p => p.id === providerId);
+    if (kind === 'image') {
+      setSelImagePlatformId(providerId);
+      const first = (provider?.models || []).find(m => m.category === 'image');
+      if (first) {
+        setSelImageModel(first.id);
+        setModelProviderMap(prev => ({ ...prev, [first.id]: provider!.id }));
+      } else {
+        setSelImageModel(undefined);
+      }
+    } else {
+      setSelTextPlatformId(providerId);
+      const first = (provider?.models || []).find(m => m.category === 'text');
+      if (first) {
+        setSelTextModel(first.id);
+        setModelProviderMap(prev => ({ ...prev, [first.id]: provider!.id }));
+      } else {
+        setSelTextModel(undefined);
+      }
+    }
+  };
+
+  const handleSelectModel = (value: string | undefined, setter: (modelId: string | undefined) => void) => {
+    const { providerId, modelId } = parseModelValue(value);
+    setter(modelId);
+    if (providerId && modelId) {
+      setModelProviderMap(prev => (prev[modelId] === providerId ? prev : { ...prev, [modelId]: providerId }));
+    }
+  };
   const completedCount = useMemo(
     () => history.filter((item) => item.status === 'completed').length,
     [history],
@@ -130,32 +314,47 @@ const AICharacter: React.FC = () => {
   );
   const resolveModelConfig = (modelId?: string) => {
     if (!modelId) return { error: '请选择模型' };
-    if (!selPlatform) return { error: '请先选择API平台' };
-    if (selPlatform.models.some(m => m.id === modelId))
-      return { providerId: selPlatform.id, model: modelId };
-    return { error: `模型 "${modelId}" 不在当前平台` };
+    // 跨平台：自动查找模型所属平台（推理与图像可来自不同平台）
+    const provider = findProviderForModel(providers, modelId, modelProviderMap[modelId]);
+    if (!provider) return { error: `模型 "${modelId}" 未关联API平台，请在设置中添加该模型` };
+    return { providerId: provider.id, model: modelId };
   };
 
   useEffect(() => {
     loadApiProviders().then(p => { setProviders(p.filter(x => x.enabled !== false)); }).catch(() => {});
   }, []);
-  useEffect(() => { if (selPlatformId) localStorage.setItem('ac_platform', selPlatformId); else localStorage.removeItem('ac_platform'); }, [selPlatformId]);
-  // 平台切换：保存当前选择 + 恢复新平台选择
+
+  // 设置页「应用到生成」：同步比例 / 画质 / 图像模型到 AI 角色生成参数
+  const applyImageParamsProfile = (detail: {
+    aspectRatio?: string; imageSize?: string; quality?: string; model?: string; providerId?: string;
+  } | null | undefined) => {
+    if (!detail) return;
+    if (detail.aspectRatio) setAspectRatio(toCharacterRatio(detail.aspectRatio));
+    if (detail.imageSize) setImageSize(detail.imageSize);
+    if (detail.quality) setImageQuality(detail.quality);
+    if (detail.model) setSelImageModel(detail.model);
+    if (detail.providerId) setSelPlatformId(detail.providerId);
+  };
   useEffect(() => {
-    const prevPid = localStorage.getItem('ac_prev_platform');
-    if (prevPid) {
-      if (selImageModel) localStorage.setItem(`ac_img_${prevPid}`, selImageModel); else localStorage.removeItem(`ac_img_${prevPid}`);
-      if (selTextModel) localStorage.setItem(`ac_txt_${prevPid}`, selTextModel); else localStorage.removeItem(`ac_txt_${prevPid}`);
+    const active = getActiveImageParams();
+    if (active) {
+      const seen = Number(localStorage.getItem('ac_image_params_seen') || 0);
+      if (active.updatedAt > seen) {
+        applyImageParamsProfile(active);
+        localStorage.setItem('ac_image_params_seen', String(active.updatedAt));
+      }
     }
-    if (selPlatformId) localStorage.setItem('ac_prev_platform', selPlatformId);
-  }, [selPlatformId]);
-  useEffect(() => {
-    if (!selPlatformId || !selPlatform?.models?.length) return;
-    const img = localStorage.getItem(`ac_img_${selPlatformId}`);
-    const txt = localStorage.getItem(`ac_txt_${selPlatformId}`);
-    if (img && selPlatform.models.some(m => m.id === img)) setSelImageModel(img); else setSelImageModel(undefined);
-    if (txt && selPlatform.models.some(m => m.id === txt)) setSelTextModel(txt); else setSelTextModel(undefined);
-  }, [selPlatformId, selPlatform]);
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      applyImageParamsProfile(detail);
+      if (detail?.updatedAt) localStorage.setItem('ac_image_params_seen', String(detail.updatedAt));
+      message.success('已应用图像参数：' + [detail?.aspectRatio, detail?.imageSize].filter(Boolean).join(' · '));
+    };
+    window.addEventListener(IMAGE_PARAMS_APPLIED_EVENT, handler as EventListener);
+    return () => window.removeEventListener(IMAGE_PARAMS_APPLIED_EVENT, handler as EventListener);
+  }, []);
+  useEffect(() => { if (selPlatformId) localStorage.setItem('ac_platform', selPlatformId); else localStorage.removeItem('ac_platform'); }, [selPlatformId]);
+  // 模型选择改为跨平台（图像 / 推理可分属不同平台），不再依赖平台切换
   useEffect(() => { if (selImageModel) localStorage.setItem('ac_image_model', selImageModel); else localStorage.removeItem('ac_image_model'); }, [selImageModel]);
   useEffect(() => { if (selTextModel) localStorage.setItem('ac_text_model', selTextModel); else localStorage.removeItem('ac_text_model'); }, [selTextModel]);
 
@@ -177,10 +376,7 @@ const AICharacter: React.FC = () => {
     });
   };
 
-  const supportsImageSize = () => {
-    const model = selImageModel || '';
-    return model.includes('nano-banana-2') || model.includes('gpt-image-2');
-  };
+  const supportsImageSize = () => modelSupportsImageSize(selImageModel || '');
 
   // 加载风格列表
   useEffect(() => {
@@ -345,7 +541,7 @@ const AICharacter: React.FC = () => {
       const imageUrl = await aiService.generateImage(
         { id: newCharacter.id, order: 0, description: '', prompt: currentPrompt, generationMode: 'text-to-image', images: {}, videos: [], status: 'pending' },
         undefined,
-        { aspectRatio, imageSize: supportsImageSize() ? imageSize : undefined, quality: supportsImageSize() ? imageQuality : undefined, style: selectedStyle, model: selImageModel, providerId: (mc as any).providerId, referenceImages: customImages.length > 0 ? customImages : undefined }
+        { aspectRatio, imageSize, quality: imageQuality, style: selectedStyle, model: selImageModel, providerId: (mc as any).providerId, referenceImages: customImages.length > 0 ? customImages : undefined }
       );
 
       // 预加载图片到浏览器缓存，带进度回调
@@ -380,13 +576,6 @@ const AICharacter: React.FC = () => {
       saveToIndexedDB(failedCharacter);
       message.error('生成失败，请检查API配置');
       console.error(error);
-    }
-  };
-
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleGenerate();
     }
   };
 
@@ -492,7 +681,7 @@ const AICharacter: React.FC = () => {
     }
   };
 
-  // AI优化提示词功能
+  // AI优化提示词功能（流式：输入框实时显示优化过程）
   const handleOptimizePrompt = async () => {
     if (!prompt.trim()) {
       message.warning('请先输入角色描述');
@@ -501,13 +690,32 @@ const AICharacter: React.FC = () => {
     const mc = resolveModelConfig(selTextModel);
     if ((mc as any).error) { message.error((mc as any).error); return; }
 
+    const originalPrompt = prompt.trim();
     setOptimizing(true);
+    let streamed = '';
     try {
-      const optimizedPrompt = await aiService.optimizeCharacterPrompt(prompt.trim(), (mc as any).providerId, selTextModel, templatePreset);
+      const libTemplate = libSelectedTemplateId
+        ? libCharTemplates.find(t => t.id === libSelectedTemplateId)
+        : undefined;
+      if (libSelectedTemplateId && !libTemplate) { message.error('所选角色模板不存在或已被删除'); return; }
+      const optimizedPrompt = await aiService.optimizeCharacterPrompt(
+        originalPrompt,
+        (mc as any).providerId,
+        selTextModel,
+        templatePreset,
+        libTemplate,
+        {
+          onChunk: (text) => { streamed = text; setPrompt(text); },
+        },
+      );
       setPrompt(optimizedPrompt);
+      // 保存最终结果，避免流式过程中的中间态被持久化覆盖
+      try { localStorage.setItem(PROMPT_STORAGE_KEY, optimizedPrompt); } catch { /* ignore */ }
       message.success('提示词优化成功');
-    } catch (error) {
-      message.error('优化失败，请检查API配置');
+    } catch (error: any) {
+      // 失败时若能回退就恢复原文，避免输入框停在半截
+      if (!streamed) setPrompt(originalPrompt);
+      message.error('优化失败：' + (error?.message || '请检查API配置'));
       console.error(error);
     } finally {
       setOptimizing(false);
@@ -622,372 +830,210 @@ const AICharacter: React.FC = () => {
     }
   };
 
-  const getStatusText = (status: GeneratedCharacter['status']) => {
-    if (status === 'completed') return '已完成';
-    if (status === 'failed') return '失败';
-    return '生成中';
-  };
+  // Keep event handlers current without invalidating every card on each keystroke.
+  const cardActions = React.useRef({ handleDelete, handleRetry, handleOpenCardPreview, handleImportToLibrary });
+  React.useLayoutEffect(() => {
+    cardActions.current = { handleDelete, handleRetry, handleOpenCardPreview, handleImportToLibrary };
+  });
 
-  const configForm = (
-    <div className={styles.paramsGrid}>
-      <div className={styles.paramItem}>
-        <span className={styles.paramLabel}>API平台</span>
-        <Select value={selPlatformId} onChange={setSelPlatformId} placeholder="全部平台" allowClear style={{width:'100%'}} options={providers.filter(p => p.enabled !== false).map(p => ({ label: p.name, value: p.id }))} />
-      </div>
-      <div className={styles.paramItem}>
-        <span className={styles.paramLabel}>文本模型（AI优化）</span>
-        <Select value={selTextModel} onChange={setSelTextModel} placeholder={!selPlatform ? '请先选择API平台' : textModels.length > 0 ? '选择文本模型' : '该平台无文本模型'} allowClear style={{width:'100%'}} options={textModels.map(m => ({ label: m.id, value: m.id }))} disabled={!selPlatform} />
-      </div>
-      <div className={styles.paramItem}>
-        <span className={styles.paramLabel}>图片模型（生成）</span>
-        <Select value={selImageModel} onChange={setSelImageModel} placeholder={!selPlatform ? '请先选择API平台' : imageModels.length > 0 ? '选择图片模型' : '该平台无图片模型'} allowClear style={{width:'100%'}} options={imageModels.map(m => ({ label: m.id, value: m.id }))} disabled={!selPlatform} />
-      </div>
-      <div className={styles.paramItem}>
-        <span className={styles.paramLabel}>优化模板</span>
-        <Select
-          value={templatePreset}
-          onChange={setTemplatePreset}
-          options={characterTemplateOptions}
-          style={{ width: '100%' }}
-        />
-      </div>
-      <div className={styles.paramItem}>
-        <span className={styles.paramLabel}>风格选择</span>
-        <Select
-          value={selectedStyleId}
-          onChange={setSelectedStyleId}
-          placeholder="选择风格（可选）"
-          allowClear
-          style={{ width: '100%' }}
-          options={styleList.map(s => ({ label: s.name, value: s.id }))}
-        />
-      </div>
-      <div className={styles.paramItem}>
-        <span className={styles.paramLabel}>图片比例</span>
-        <Select
-          value={aspectRatio}
-          onChange={setAspectRatio}
-          options={aspectRatioOptions}
-          style={{ width: '100%' }}
-        />
-      </div>
-      {supportsImageSize() && (
-        <div className={styles.paramItem}>
-          <span className={styles.paramLabel}>图片质量</span>
-          <Select
-            value={imageSize}
-            onChange={setImageSize}
-            options={imageSizeOptions}
-            style={{ width: '100%' }}
-          />
-        </div>
-      )}
-      {supportsImageSize() && (
-        <div className={styles.paramItem}>
-          <span className={styles.paramLabel}>质量等级</span>
-          <Select
-            value={imageQuality}
-            onChange={setImageQuality}
-            options={imageQualityOptions}
-            style={{ width: '100%' }}
-          />
-        </div>
-      )}
-      <div className={`${styles.paramItem} ${styles.uploadParam}`}>
-        <span className={styles.paramLabel}>自定义参考图{customImages.length > 0 ? ` (${customImages.length})` : ''}</span>
-        {customImages.length > 0 && (
-          <div className={styles.customImageGallery}>
-            {customImages.map((img, idx) => (
-              <div key={idx} className={styles.customImageWrapper}>
-                <div
-                  className={styles.customImageThumb}
-                  onClick={() => { setPreviewImage(img); setPreviewVisible(true); }}
-                >
-                  <img src={img} alt={`参考图 ${idx + 1}`} />
-                </div>
-                <Button
-                  type="text"
-                  danger
-                  size="small"
-                  icon={<CloseOutlined />}
-                  onClick={() => handleRemoveCustomImage(idx)}
-                  className={styles.removeImageBtn}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-        <Upload
-          accept="image/*"
-          showUploadList={false}
-          beforeUpload={handleCustomImageUpload}
-        >
-          <Button icon={<PlusOutlined />} className={styles.uploadButton}>
-            {customImages.length > 0 ? '继续添加' : '上传图片'}
-          </Button>
-        </Upload>
-      </div>
-    </div>
-  );
+  const selectedStyle = styleList.find(s => s.id === selectedStyleId);
 
   return (
-    <div className={styles.container}>
-      <div className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTitleRow}>
+    <div className={`${generation.page} ${finish.rose}`}>
+
+      <header className={styles.acHero}>
+        <div className={styles.acHeroMain}>
+          <div className={styles.acHeroTitleRow}>
             <h1>AI角色</h1>
-            <span className={styles.heroCount}>{history.length}</span>
-          </div>
-          <p className={styles.heroSubtle}>优化角色提示词并统一管理生成任务与结果</p>
-        </div>
-        <div className={styles.heroStats}>
-          <div className={styles.heroStat}>
-            <span>已完成</span>
-            <strong>{completedCount}</strong>
-          </div>
-          <div className={styles.heroStat}>
-            <span>进行中</span>
-            <strong>{generatingCount}</strong>
-          </div>
-          <div className={styles.heroStat}>
-            <span>失败任务</span>
-            <strong>{failedCount}</strong>
-          </div>
-        </div>
-      </div>
-
-      {/* 顶部导航 */}
-      <div className={styles.tabBar}>
-        <button
-          type="button"
-          className={`${styles.tabBtn} ${activeTab === 'generate' ? styles.tabBtnActive : ''}`}
-          onClick={() => { setActiveTab('generate'); localStorage.setItem('ac_tab', 'generate'); }}
-        >
-          <span className={styles.tabBtnIcon}><UserOutlined /></span>
-          <span className={styles.tabBtnBody}>
-            <span className={styles.tabBtnTitle}>AI角色生成</span>
-            <span className={styles.tabBtnDesc}>输入设定并生成角色图</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          className={`${styles.tabBtn} ${activeTab === 'history' ? styles.tabBtnActive : ''}`}
-          onClick={() => { setActiveTab('history'); localStorage.setItem('ac_tab', 'history'); }}
-        >
-          <span className={styles.tabBtnIcon}><AppstoreOutlined /></span>
-          <span className={styles.tabBtnBody}>
-            <span className={styles.tabBtnTitle}>
-              生成任务列表
-              {history.length > 0 && <span className={styles.tabBadge}>{history.length}</span>}
-            </span>
-            <span className={styles.tabBtnDesc}>查看历史记录与结果</span>
-          </span>
-        </button>
-      </div>
-
-      {/* Tab 1: 生成 */}
-      {activeTab === 'generate' && (
-      <div className={styles.generatePanel}>
-        <div className={styles.generateLayout}>
-          <section className={styles.editorCanvas}>
-            <div className={styles.inputWrapper}>
-              <Input.TextArea
-                className={styles.input}
-                placeholder="描述你想要生成的角色，例如：一位身穿白色长裙的少女，有着银色长发和蓝色眼睛..."
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyPress={handleKeyPress}
-                autoSize={{ minRows: 10, maxRows: 16 }}
-              />
-            </div>
-          </section>
-          <div className={styles.actionBar}>
-            <div className={styles.actionHint}>
-              当前会直接使用输入框中的最新内容生成角色
-            </div>
-            <div className={styles.actionButtons}>
-              <button
-                type="button"
-                onClick={() => setConfigModalOpen(true)}
-                className={`${styles.actionCardButton} ${styles.configTrigger}`}
-              >
-                <span className={styles.actionCardIcon}><SettingOutlined /></span>
-                <span className={styles.actionCardBody}>
-                  <span className={styles.actionCardTitle}>模型与配置</span>
-                  <span className={styles.actionCardDesc}>切换模型、模板和参考图</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleOptimizePrompt}
-                disabled={optimizing || !prompt.trim()}
-                className={`${styles.actionCardButton} ${styles.optimizeButton}`}
-              >
-                <span className={styles.actionCardIcon}>{optimizing ? <LoadingOutlined /> : <ThunderboltOutlined />}</span>
-                <span className={styles.actionCardBody}>
-                  <span className={styles.actionCardTitle}>{optimizing ? '优化中...' : 'AI优化'}</span>
-                  <span className={styles.actionCardDesc}>润色当前角色提示词</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleGenerate}
-                className={`${styles.actionCardButton} ${styles.generateButton}`}
-              >
-                <span className={styles.actionCardIcon}><SendOutlined /></span>
-                <span className={styles.actionCardBody}>
-                  <span className={styles.actionCardTitle}>AI生成角色</span>
-                  <span className={styles.actionCardDesc}>使用当前内容直接生成</span>
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      )}
-
-      {/* Tab 2: 任务列表 */}
-      {activeTab === 'history' && (
-      <div className={styles.historyPanel}>
-        <div className={styles.historyHeader}>
-          <div>
-            <p className={styles.sectionEyebrow}>任务列表</p>
-            <h2 className={styles.sectionTitle}>角色生成记录</h2>
-          </div>
-          <div className={styles.historyHeaderRight}>
-            <div className={styles.historySummary}>
-              <span>共 {history.length} 条</span>
-            </div>
-            {history.length > 0 && (
-              <Button
-                icon={<ClearOutlined />}
-                onClick={() => setClearAllModalOpen(true)}
-                className={styles.clearAllBtn}
-              >
-                清空全部
-              </Button>
+            <span className={styles.acHeroCount}>{history.length} 个任务</span>
+            {generatingCount > 0 && (
+              <span className={styles.acHeroRunning}><span className={styles.acPulseDot} />{generatingCount} 生成中</span>
             )}
           </div>
+          <p className={styles.acHeroSubtle}>输入角色设定，AI 优化后直接用当前的图像 / 文本模型生成角色图</p>
         </div>
-        <div className={styles.cardGrid}>
-          {history.length > 0 ? (
-            history.map((character) => (
-              <Card
-                key={character.id}
-                className={styles.characterCard}
-                styles={{ body: { padding: 0 } }}
-              >
-                <div
-                  className={styles.cardImage}
-                  onClick={() => handleOpenCardPreview(character)}
-                  style={{ cursor: character.status === 'completed' ? 'pointer' : 'default' }}
-                >
-                  {character.status === 'generating' ? (
-                    <div className={styles.loadingState}>
-                      <Spin />
-                      <span>
-                        {character.loadingProgress !== undefined && character.loadingProgress > 0
-                          ? `下载中 ${character.loadingProgress}%`
-                          : '生成中...'}
-                      </span>
-                    </div>
-                  ) : character.status === 'failed' ? (
-                    <div className={styles.failedState}>
-                      <span>生成失败</span>
-                    </div>
-                  ) : (
-                    <img src={character.imageUrl} alt={character.prompt} />
-                  )}
-                </div>
-                <div className={styles.cardInfo}>
-                  <div className={styles.cardTopRow}>
-                    <Tag className={`${styles.statusTag} ${styles[`statusTag${character.status}`]}`}>
-                      {getStatusText(character.status)}
-                    </Tag>
-                    <span className={styles.cardTime}>
-                      <ClockCircleOutlined /> {new Date(character.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <p className={styles.cardPrompt}>{character.prompt}</p>
-                  <div className={styles.cardActions}>
-                    {character.status === 'completed' && (
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<ImportOutlined />}
-                        onClick={() => handleImportToLibrary(character)}
-                      >
-                        导入
-                      </Button>
-                    )}
-                    {character.status === 'failed' && (
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<SendOutlined />}
-                        onClick={() => handleRetry(character)}
-                      >
-                        重试
-                      </Button>
-                    )}
-                    <Popconfirm
-                      title="确定删除？"
-                      onConfirm={() => handleDelete(character.id)}
-                      okText="确定"
-                      cancelText="取消"
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                      >
-                        删除
-                      </Button>
-                    </Popconfirm>
-                  </div>
-                </div>
-              </Card>
-            ))
-          ) : (
-            <div className={styles.emptyState}>
-              <Empty
-                description="暂无生成任务"
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-              >
-                <span className={styles.emptySubtle}>输入角色描述后即可创建新的生成任务</span>
-              </Empty>
-            </div>
-          )}
+        <div className={styles.acHeroActions}>
+          <span className={styles.acStatChip} data-kind="done"><i />已完成 <strong>{completedCount}</strong></span>
+          <span className={styles.acStatChip} data-kind="running"><i />进行中 <strong>{generatingCount}</strong></span>
+          <span className={styles.acStatChip} data-kind="failed"><i />失败 <strong>{failedCount}</strong></span>
+          <Tooltip title="从小说原文识别角色，生成角色形象提示词">
+            <Button className={styles.acRoleRecogBtn} icon={<RobotOutlined />} onClick={() => setRoleRecognitionOpen(true)}>
+              AI 角色识别
+            </Button>
+          </Tooltip>
+          <Tooltip title="清空全部任务">
+            <Button className={styles.acGhostIconBtn} shape="circle" icon={<ClearOutlined />} onClick={() => setClearAllModalOpen(true)} disabled={history.length === 0} />
+          </Tooltip>
         </div>
-      </div>
-      )}
+      </header>
 
-      <Modal
-        open={configModalOpen}
-        title={null}
-        footer={[
-          <Button key="done" type="primary" onClick={() => setConfigModalOpen(false)}>
-            完成
-          </Button>,
-        ]}
-        onCancel={() => setConfigModalOpen(false)}
-        width={720}
-        centered
-        destroyOnHidden={false}
-        className={styles.configModal}
-      >
-        <div className={styles.configModalHeader}>
-          <ApiOutlined />
-          <div>
-            <div className={styles.configModalTitle}>模型与生成配置</div>
-            <div className={styles.configModalDesc}>通过弹窗切换模型与生成参数，主区域保持完整输入空间。</div>
+      <section className={generation.panel}>
+
+        {customImages.length > 0 && (
+          <div className={generation.refRow}>
+            {customImages.map((img, idx) => (
+              <ReferenceTile key={idx} image={img} index={idx} onRemove={() => handleRemoveCustomImage(idx)}
+                onPreview={() => { setPreviewImage(img); setPreviewVisible(true); }} />
+            ))}
+            <span className={styles.acRefHint}>已带上参考图生成，角色外观将尽量保持一致</span>
+          </div>
+        )}
+
+        <div className={generation.inputWrap}>
+          <Input.TextArea
+            aria-label="角色描述"
+            placeholder="描述你想要生成的角色，例如：一位身穿白色长裙的少女，有着银色长发和蓝色眼睛…"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          />
+        </div>
+
+        <div className={styles.acToolRow}>
+          <Upload accept="image/*" showUploadList={false} beforeUpload={handleCustomImageUpload}>
+            <GlassControl type="button" className={styles.acUploadBtn}>
+              <span className={styles.acUploadIcon}><PlusOutlined /></span>
+              <span>参考图</span>
+              {customImages.length > 0 && <em className={styles.acUploadCount}>{customImages.length}</em>}
+            </GlassControl>
+          </Upload>
+
+          <div className={styles.acToolDivider} />
+
+          <div className={styles.acParamGroup}>
+            <Select
+              label="画面比例" size="small"
+              className={styles.acRatioSelect}
+              value={aspectRatio}
+              onChange={setAspectRatio}
+              options={aspectRatioOptions}
+            />
+            <Select
+              label="分辨率" size="small"
+              className={styles.acMiniSelect}
+              value={imageSize}
+              onChange={setImageSize}
+              options={imageSizeOptions}
+              disabled={!supportsImageSize()}
+            />
+            <Select
+              label="画质" size="small"
+              className={styles.acQualitySelect}
+              value={imageQuality}
+              onChange={setImageQuality}
+              options={imageQualityOptions}
+              disabled={!supportsImageSize()}
+            />
+          </div>
+
+          <div className={styles.acToolDivider} />
+
+          <div className={styles.acStylePicker}>
+            {selectedStyle && selectedStyle.referenceImage && !selectedStyle.referenceImage.startsWith('blob:') ? (
+              <img className={styles.acStyleThumb} src={selectedStyle.referenceImage} alt="风格" />
+            ) : (
+              <span className={styles.acStyleIcon}><FormatPainterOutlined /></span>
+            )}
+            <Select
+              label="风格" size="small"
+              className={styles.acStyleSelect}
+              placeholder="风格库"
+              value={selectedStyleId}
+              allowClear
+              onChange={setSelectedStyleId}
+              options={styleList}
+            />
+          </div>
+
+          <Select
+            label="角色模板" size="small"
+            className={styles.acTemplateSelect}
+            placeholder="角色模板"
+            value={libSelectedTemplateId ? 'lib:' + libSelectedTemplateId : templatePreset}
+            onChange={(v: string) => {
+              if (v.startsWith('lib:')) { setLibSelectedTemplateId(v.slice(4)); }
+              else { setLibSelectedTemplateId(undefined); setTemplatePreset(v as CharacterPromptTemplatePreset); }
+            }}
+            options={templateOptions}
+          />
+
+          <div className={styles.acToolSpacer} />
+
+          <Button
+            className={styles.acOptimizeBtn}
+            icon={optimizing ? <LoadingOutlined /> : <ThunderboltOutlined />}
+            onClick={handleOptimizePrompt}
+            disabled={optimizing || !prompt.trim()}
+          >
+            {optimizing ? '优化中…' : 'AI 优化'}
+          </Button>
+          <Button
+            type="primary"
+            className={styles.acGenerateBtn}
+            icon={<SendOutlined />}
+            onClick={handleGenerate}
+          >
+            生成角色
+          </Button>
+        </div>
+
+        <div className={styles.acModelRow}>
+          <div className={styles.acModelGroup}>
+            <span className={styles.acModelLabel}><PictureOutlined /> 图像模型</span>
+            <Select
+              label="图像 API 平台" size="small"
+              className={styles.acPlatformSelect}
+              placeholder={imagePlatformOptions.length ? 'API 平台' : '暂无平台'}
+              value={selImagePlatformId}
+              onChange={(v) => handleChangePlatform(v, 'image')}
+              options={imagePlatformOptions}
+            />
+            <Select
+              label="图像模型" size="small"
+              className={styles.acModelSelect}
+              placeholder={imageModelOptions.length ? '选择图像模型' : '暂无图像模型'}
+              value={selImagePlatformId && selImageModel ? selImagePlatformId + '::' + selImageModel : undefined}
+              onChange={(v) => handleSelectModel(v, setSelImageModel)}
+              allowClear
+              options={imageModelOptions}
+            />
+          </div>
+          <div className={styles.acModelDivider} />
+          <div className={styles.acModelGroup}>
+            <span className={styles.acModelLabelAlt}><RobotOutlined /> 文本模型</span>
+            <Select
+              label="文本 API 平台" size="small"
+              className={styles.acPlatformSelectAlt}
+              placeholder={textPlatformOptions.length ? 'API 平台' : '暂无平台'}
+              value={selTextPlatformId}
+              onChange={(v) => handleChangePlatform(v, 'text')}
+              options={textPlatformOptions}
+            />
+            <Select
+              label="文本模型" size="small"
+              className={styles.acModelSelectAlt}
+              placeholder={textModelOptions.length ? '选择文本模型' : '暂无文本模型'}
+              value={selTextPlatformId && selTextModel ? selTextPlatformId + '::' + selTextModel : undefined}
+              onChange={(v) => handleSelectModel(v, setSelTextModel)}
+              allowClear
+              options={textModelOptions}
+            />
           </div>
         </div>
-        <div className={styles.configModalBody}>
-          {configForm}
-        </div>
-      </Modal>
+      </section>
+
+      <TaskRail subject="角色" count={history.length} running={generatingCount} completed={completedCount}>
+        {history.map(character => (
+          <CharacterTaskCard key={character.id} character={character} actions={cardActions} />
+        ))}
+      </TaskRail>
+
+      <AIRoleRecognitionModal
+        open={roleRecognitionOpen}
+        onClose={() => setRoleRecognitionOpen(false)}
+        onApplyPrompt={(prompt: string) => { setPrompt(prompt); }}
+        textModel={selTextModel}
+        textModelProviderId={(resolveModelConfig(selTextModel) as any)?.providerId}
+      />
 
       {/* 自定义图片预览弹窗 */}
       <Modal
@@ -1048,52 +1094,20 @@ const AICharacter: React.FC = () => {
                       size="small"
                       icon={<DownloadOutlined />}
                       onClick={async () => {
-                        if (previewCharacter?.imageUrl) {
-                          try {
-                            // 获取图片Blob
-                            const response = await fetch(previewCharacter.imageUrl);
-                            const blob = await response.blob();
-                            const fileName = `角色_${Date.now()}.png`;
-
-                            // 尝试使用文件保存对话框
-                            if ('showSaveFilePicker' in window) {
-                              try {
-                                const handle = await (window as any).showSaveFilePicker({
-                                  suggestedName: fileName,
-                                  types: [{
-                                    description: 'PNG图片',
-                                    accept: { 'image/png': ['.png'] }
-                                  }]
-                                });
-                                const writable = await handle.createWritable();
-                                await writable.write(blob);
-                                await writable.close();
-
-                                // 保存目录句柄供后续使用
-                                const dirHandle = await handle.getParent?.();
-                                if (dirHandle) {
-                                  await saveDirHandle(dirHandle);
-                                }
-
-                                message.success('图片已保存');
-                                return;
-                              } catch (err: any) {
-                                if (err.name === 'AbortError') {
-                                  return; // 用户取消
-                                }
-                                console.warn('文件保存对话框失败:', err);
-                              }
-                            }
-
-                            // 回退到默认下载
-                            await downloadToDir(blob, fileName,
-                              (path) => message.success(`已保存到: ${path}`),
-                              () => message.success('开始下载')
-                            );
-                          } catch (err) {
-                            console.error('下载失败:', err);
-                            message.error('下载失败');
-                          }
+                        const key = 'character-download';
+                        const imageUrl = previewCharacter?.imageUrl;
+                        if (!imageUrl) {
+                          message.warning({ content: '当前还没有可保存的图片', key });
+                          return;
+                        }
+                        message.loading({ content: '正在保存图片...', key });
+                        try {
+                          const result = await saveImageToLocal(imageUrl, `角色_${Date.now()}.png`);
+                          message.destroy(key);
+                          notifySaveResult(result);
+                        } catch (err: any) {
+                          console.error('下载失败:', err);
+                          message.error({ content: '保存失败：' + (err?.message || '请重试'), key });
                         }
                       }}
                     >

@@ -1,0 +1,216 @@
+/* ============================================================
+   AI 角色识别弹窗 — 液态玻璃 + 3D 纵深
+   ============================================================ */
+.modal :global(.ant-modal-content) {
+  border-radius: var(--r-2xl) !important;
+  padding: 0 !important;
+  overflow: hidden;
+  background: var(--glass-surface-strong) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow:
+    var(--glass-edge-strong),
+    var(--glass-edge-bottom),
+    var(--glass-inner),
+    var(--depth-3) !important;
+}
+.modal :global(.ant-modal-close) {
+  top: 14px !important;
+  right: 14px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-tertiary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 56px 14px 22px;
+  border-bottom: 1px solid var(--line);
+  background: var(--fill-tertiary);
+}
+.headIcon {
+  width: 38px; height: 38px; border-radius: var(--r-md);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  color: var(--action-ink);
+  background: var(--action);
+  box-shadow: var(--action-shadow);
+  flex-shrink: 0;
+}
+.headText { flex: 1; min-width: 0; }
+.headTitle { font-size: 16px; font-weight: var(--fw-semibold); color: var(--fg); }
+.headSub { font-size: 11.5px; color: var(--fg-tertiary); margin-top: 2px; }
+
+.body {
+  padding: 14px 22px 6px;
+  height: 54vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.inputPane, .listPane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.labelRow { display: flex; align-items: center; gap: 8px; }
+.label { font-size: 11.5px; color: var(--fg-tertiary); }
+.count { margin-left: auto; font-size: 10.5px; color: var(--fg-quaternary); }
+
+.source :global(textarea),
+textarea.source {
+  border-radius: var(--r-md) !important;
+  background: var(--glass-panel) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg) !important;
+  font-size: 12px !important;
+  line-height: 1.7 !important;
+  padding: 10px 12px !important;
+  box-shadow: var(--depth-inset) !important;
+}
+.source :global(textarea):focus,
+textarea.source:focus {
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--depth-inset), var(--ui-focus-ring) !important;
+}
+.source :global(textarea)::placeholder,
+textarea.source::placeholder { color: var(--fg-quaternary) !important; }
+
+.stream {
+  flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px 14px;
+  border-radius: var(--r-md);
+  font-family: var(--ui-mono);
+  font-size: 11.5px; line-height: 1.7;
+  white-space: pre-wrap; word-break: break-word;
+  color: var(--fg-secondary);
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--depth-inset);
+}
+.error { font-size: 11.5px; color: var(--danger); }
+.listPane { overflow-y: auto; }
+.empty { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+.card {
+  composes: inset from './layout/CardFinish.module.css';
+  --tone: #d84280;
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+.card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.avatar {
+  width: 38px; height: 38px; border-radius: 13px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: var(--fw-semibold);
+  color: var(--action-ink);
+  background: linear-gradient(145deg, #ff93b7, var(--tone));
+  box-shadow: inset 1px 1px 2px #fffb, inset -1px -2px 3px #ffffff54, 0 4px 12px #d8428033;
+}
+.cardBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.cardName { font-size: 13px; font-weight: var(--fw-semibold); color: var(--fg); }
+.cardPrompt { font-size: 12.5px; line-height: 1.65; color: var(--fg-tertiary); }
+.cardActions { display: flex; gap: 3px; flex-shrink: 0; }
+@media (max-width: 520px) {
+  .card { flex-wrap: wrap; }
+  .cardBody { flex-basis: 60%; }
+  .cardActions { margin-left: auto; }
+}
+
+.iconBtn {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; cursor: pointer;
+  color: var(--fg-secondary);
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.iconBtn:hover {
+  color: var(--fg);
+  background: var(--ui-hover-bg);
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.iconDanger:hover {
+  color: var(--danger);
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+
+.foot {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 22px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--fill-tertiary);
+}
+.footHint { font-size: 11px; color: var(--fg-quaternary); }
+.spacer { flex: 1; }
+.editBody {
+  padding: 16px 22px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.editBody :global(input.ant-input),
+.editBody :global(textarea.ant-input) {
+  border-radius: var(--r-md) !important;
+  background: var(--glass-panel) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--depth-inset) !important;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease) !important;
+}
+.editBody :global(input.ant-input) {
+  height: 42px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.editBody :global(textarea.ant-input) {
+  min-height: 160px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.editBody :global(input.ant-input:focus),
+.editBody :global(textarea.ant-input:focus),
+.editBody :global(.ant-input-affix-wrapper-focused) {
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--depth-inset), var(--ui-focus-ring) !important;
+}
+
+.ghostBtn {
+  border-radius: var(--r-full) !important;
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--fg-secondary) !important;
+  box-shadow: var(--glass-edge), var(--depth-1) !important;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease) !important;
+}
+.ghostBtn:hover {
+  color: var(--fg) !important;
+  border-color: var(--line-strong) !important;
+  box-shadow: var(--glass-edge), var(--depth-2) !important;
+}
+.ghostBtn:global(.ant-btn-dangerous) {
+  color: var(--danger) !important;
+  border-color: var(--danger-line) !important;
+  background: var(--danger-tint) !important;
+}
+.primaryBtn {
+  border-radius: var(--r-full) !important;
+}
+.primaryBtn:hover {
+  transform: translateY(-1px);
+}

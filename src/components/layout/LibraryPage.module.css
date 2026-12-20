@@ -1,0 +1,83 @@
+.page {
+  max-width: 1160px;
+  padding: 36px 40px 64px;
+  margin-inline: auto;
+}
+.heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 20px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.title { display: flex; align-items: center; gap: 10px; }
+.title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+.title span {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  border-radius: var(--r-full);
+  padding: 0 8px;
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge);
+  font-size: 12px;
+  color: var(--quiet);
+}
+.heading p, .summary {
+  font-size: 13px;
+  color: var(--fg-tertiary);
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 0;
+}
+.summary { margin: 0; }
+.summary strong { margin-left: 6px; color: var(--ink); font-weight: var(--fw-medium); }
+.actions { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.actions :global(.ant-btn) { padding-inline: 16px; height: 36px; }
+.empty {
+  display: grid;
+  isolation: isolate;
+  place-items: center;
+  min-height: clamp(300px, 52vh, 540px);
+}
+.empty::before, .emptyCard { grid-area: 1 / 1; }
+.empty::before {
+  content: '';
+  width: min(80%, 338px);
+  height: 210px;
+  border-radius: 32px;
+  background: linear-gradient(135deg, var(--light), var(--tone));
+  box-shadow: 0 22px 55px color-mix(in srgb, var(--tone) 34%, transparent), inset 1px 1px 2px #fff6;
+  transform: rotate(-9deg);
+  opacity: .55;
+}
+.emptyCard {
+  composes: surface from './CardFinish.module.css';
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 368px);
+  padding: 46px 18px 36px;
+  border-radius: 30px;
+  overflow: hidden;
+  text-align: center;
+  background: var(--glass-ultrathin);
+  box-shadow: var(--glass-edge-strong), var(--glass-edge-bottom), var(--depth-3);
+}
+.emptyCard > span[aria-hidden]:last-of-type { scale: 1.35; }
+.emptyCard strong { margin: 26px 0 18px; font-size: 17px; color: var(--ink); }
+.emptyCard :global(.ant-btn) { min-height: 36px; padding-inline: 18px; }
+@media (max-width: 1000px) {
+  .page { padding: 24px 20px 44px; }
+  .heading { flex-wrap: wrap; gap: 14px; }
+  .actions { max-width: 100%; flex-wrap: wrap; gap: 10px; }
+}

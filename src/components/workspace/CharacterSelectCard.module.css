@@ -5,73 +5,51 @@
 .card {
   display: flex;
   align-items: center;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015)),
-    var(--panel-bg-gradient);
-  border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--r-lg);
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
   overflow: hidden;
   contain: content;
   padding: 12px;
   gap: 12px;
-  box-shadow: 
-    0 10px 24px rgba(15,23,42,0.08),
-    inset 0 1px 0 rgba(255,255,255,0.04);
+  box-shadow: var(--elev-1);
 }
 
 .card:hover {
-  border-color: rgba(139,92,246,0.24);
-  background: linear-gradient(145deg, rgba(99,102,241,0.12) 0%, rgba(255,255,255,0.02) 100%);
+  border-color: var(--line);
+  background: var(--accent-tint);
   transform: translateY(-2px);
   box-shadow: 
-    0 16px 30px rgba(15,23,42,0.10),
-    0 0 0 1px rgba(139, 92, 246, 0.06);
+    0 16px 30px var(--fill-tertiary),
+    0 0 0 1px var(--accent-tint);
 }
 
-.selected {
-  border-color: #8b5cf6 !important;
-  background: linear-gradient(145deg, rgba(139, 92, 246, 0.16) 0%, rgba(99,102,241,0.08) 100%);
-  box-shadow: 
-    0 0 0 2px rgba(139, 92, 246, 0.16),
-    0 14px 28px rgba(139, 92, 246, 0.16);
-}
 
 .avatar {
   position: relative;
   width: 52px;
   height: 52px;
   min-width: 52px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   overflow: hidden;
-  box-shadow: 0 8px 18px rgba(15,23,42,0.14);
+  box-shadow: none;
 }
 
 .checkMark {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(139, 92, 246, 0.56);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  inset: 3px 3px auto auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--selected-ink);
+  box-shadow: var(--glass-edge), var(--depth-1);
 }
-
-.checkMark :global(.ant-checkbox-wrapper) {
-  pointer-events: none;
-}
-
-.checkMark :global(.ant-checkbox) {
-  transform: scale(0.8);
-}
-
-.checkMark :global(.ant-checkbox-checked .ant-checkbox-inner) {
-  background-color: #ffffff !important;
-  border-color: #ffffff !important;
-}
+.card[aria-pressed='true'] .name { color: var(--selected-ink); }
 
 .info {
   flex: 1;
@@ -80,8 +58,8 @@
 
 .name {
   font-size: 13px;
-  font-weight: 700;
-  color: var(--body-color);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,7 +68,7 @@
 
 .description {
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -98,25 +76,19 @@
   margin-top: 3px;
 }
 
-/* ===== 亮色主题专用修正 ===== */
-:root[data-theme='light'] .card {
-  background: #ffffff;
-  border-color: #d9e1ec;
-  box-shadow: 0 10px 20px rgba(15,23,42,0.06);
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.card {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge), var(--depth-1);
 }
-
-:root[data-theme='light'] .card:hover {
-  background: #fbfcff;
-  border-color: #c9d7ff;
-  box-shadow: 0 14px 24px rgba(15,23,42,0.08);
+.card:hover {
+  border-color: var(--line-strong);
+  background: var(--glass-surface);
+  box-shadow: var(--glass-edge), var(--depth-2);
 }
-
-:root[data-theme='light'] .selected {
-  background: linear-gradient(145deg, #eef2ff 0%, #f8faff 100%);
-  border-color: #b9c8ff !important;
-  box-shadow: 0 0 0 2px rgba(99,102,241,0.12), 0 12px 22px rgba(99,102,241,0.10);
-}
-
-:root[data-theme='light'] .avatar {
-  box-shadow: 0 8px 16px rgba(15,23,42,0.10);
+.avatar {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
 }

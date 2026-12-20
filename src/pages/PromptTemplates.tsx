@@ -1,12 +1,10 @@
-/**
- * 提示词库页面
- * 卡片式UI，模仿角色库/风格库设计风格
- */
 import * as React from 'react';
 import { useEffect, useState, useCallback, useMemo, memo } from 'react';
-import { Card, Button, Modal, Input, Empty, Spin, Row, Col, Popconfirm, Select } from 'antd';
+import { Modal, Input, Spin } from 'antd';
+import { Select } from '../components/common/GlassSelect';
+import { Button, GlassPane, ThinkingIndicator } from '../components/common/LiquidGlass';
 import { appMessage as message } from '../utils/antdApp';
-import { PlusOutlined, DeleteOutlined, EditOutlined, PictureOutlined, VideoCameraOutlined, FundViewOutlined, CopyOutlined, ExpandOutlined, AppstoreOutlined } from '@ant-design/icons';
+import { PlusOutlined, FileTextOutlined, EditOutlined, PictureOutlined, VideoCameraOutlined, FundViewOutlined, CopyOutlined, EnvironmentOutlined, ExpandOutlined, AppstoreOutlined, UserOutlined, RobotOutlined, UploadOutlined, SyncOutlined, SaveOutlined, SoundOutlined } from '@ant-design/icons';
 import { FullscreenPromptEditor } from '../components/common';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -14,7 +12,12 @@ import {
   savePromptTemplate,
   deletePromptTemplate,
 } from '../services/database';
-import type { PromptTemplate } from '../types';
+import { aiService } from '../services/aiService';
+import { loadApiProviders } from '../services/secureStorage';
+import type { PromptTemplate, ApiProvider, ProviderModel } from '../types';
+import { LibraryPage, EmptyPanel } from '../components/layout/LibraryPage';
+import { LibraryCard } from '../components/layout/LibraryCard';
+import finish from '../components/layout/CardFinish.module.css';
 import styles from './PromptTemplates.module.css';
 
 const { TextArea } = Input;
@@ -25,124 +28,73 @@ const TYPE_LABELS: Record<string, string> = {
   director: '导演',
   script: '脚本',
   storyboard: '故事板',
+  character: '角色生成',
+  voice: '音色',
+  scene: '场景',
 };
 
-// ── 卡片组件 ──
+/** 模板类型下拉项（表单 / 筛选 / AI 生成结果共用） */
+const TEMPLATE_TYPE_OPTIONS: { label: string; value: PromptTemplate['type'] }[] = [
+  { label: '图片', value: 'image' },
+  { label: '视频', value: 'video' },
+  { label: '导演', value: 'director' },
+  { label: '脚本', value: 'script' },
+  { label: '故事板', value: 'storyboard' },
+  { label: '角色生成', value: 'character' },
+  { label: '音色', value: 'voice' },
+  { label: '场景', value: 'scene' },
+];
+
+const typeIcons = {
+  image: PictureOutlined,
+  video: VideoCameraOutlined,
+  director: FundViewOutlined,
+  script: FileTextOutlined,
+  storyboard: AppstoreOutlined,
+  character: UserOutlined,
+  voice: SoundOutlined,
+  scene: EnvironmentOutlined,
+} satisfies Record<PromptTemplate['type'], typeof PictureOutlined>;
+
+async function handleCopyPrompt(text: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    message.success(`${label}已复制到剪贴板`);
+  } catch {
+    message.error('复制失败');
+  }
+}
+
 interface TemplateCardItemProps {
   template: PromptTemplate;
   onEdit: (template: PromptTemplate) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => Promise<void>;
   onPreview: (template: PromptTemplate) => void;
 }
 
-const TemplateCardItem = memo<TemplateCardItemProps>(({ template, onEdit, onDelete, onPreview }) => {
-  const themeClassMap: Record<PromptTemplate['type'], string> = {
-    image: styles.cardImage,
-    video: styles.cardVideo,
-    director: styles.cardDirector,
-    script: styles.cardScript,
-    storyboard: styles.cardStoryboard,
-  };
-  const coverClassMap: Record<PromptTemplate['type'], string> = {
-    image: styles.coverImage,
-    video: styles.coverVideo,
-    director: styles.coverDirector,
-    script: styles.coverScript,
-    storyboard: styles.coverStoryboard,
-  };
-  const ringClassMap: Record<PromptTemplate['type'], string> = {
-    image: styles.ringImage,
-    video: styles.ringVideo,
-    director: styles.ringDirector,
-    script: styles.ringScript,
-    storyboard: styles.ringStoryboard,
-  };
-  const cardTypeClass = themeClassMap[template.type];
-  const coverTypeClass = coverClassMap[template.type];
-  const ringTypeClass = ringClassMap[template.type];
-  const negativeLength = (template.negative_prompt || '').trim().length;
-  const promptPreview = template.positive_prompt || '暂无正向提示词';
-  const typeHintMap: Record<PromptTemplate['type'], string> = {
-    image: '视觉构图与画面描述',
-    video: '镜头节奏与动态指令',
-    director: '场景调度与导演表达',
-    script: '文本结构与叙事框架',
-    storyboard: '分镜故事板推理提示',
-  };
+const TemplateCardItem = memo(function TemplateCardItem({ template, onEdit, onDelete, onPreview }: TemplateCardItemProps) {
+  const Icon = typeIcons[template.type] ?? FileTextOutlined;
+  const prompt = template.positive_prompt.trim();
+  const excerpt = template.summary?.trim() || prompt;
   return (
-    <Col xs={24} sm={12} md={8} lg={6}>
-      <Card
-        hoverable
-        className={`${styles.templateCard} ${cardTypeClass}`}
-        onClick={() => onPreview(template)}
-        cover={
-          <div className={`${styles.cardCover} ${coverTypeClass}`}>
-            <div className={styles.cardCoverBg} />
-            <div className={styles.cardAura} />
-            <div className={styles.cardNoise} />
-            <div className={styles.cardTopMeta}>
-              <span className={styles.cardTopMetaLabel}>PROMPT ATLAS</span>
-              <span className={styles.cardTopMetaValue}>{TYPE_LABELS[template.type]}</span>
-            </div>
-            <div className={styles.cardHero}>
-              <div className={styles.cardIconWrapper}>
-                <div className={`${styles.cardIconRing} ${ringTypeClass}`}>
-                  {template.type === 'director' ? (
-                  <FundViewOutlined className={styles.cardIcon} />
-                  ) : template.type === 'image' ? (
-                  <PictureOutlined className={styles.cardIcon} />
-                  ) : template.type === 'script' ? (
-                  <CopyOutlined className={styles.cardIcon} />
-                  ) : template.type === 'storyboard' ? (
-                  <AppstoreOutlined className={styles.cardIcon} />
-                ) : (
-                  <VideoCameraOutlined className={styles.cardIcon} />
-                  )}
-                </div>
-              </div>
-              <div className={styles.cardHeroText}>
-                <div className={styles.cardName}>{template.name}</div>
-                <div className={styles.cardHint}>{typeHintMap[template.type]}</div>
-              </div>
-            </div>
-            <div className={styles.cardStats}>
-              <span className={styles.cardStatChip}>{negativeLength > 0 ? '含负向约束' : '纯正向模板'}</span>
-              <span className={styles.cardStatChip}>点击预览</span>
-            </div>
-          </div>
-        }
-        actions={[
-          <EditOutlined key="edit" onClick={(e) => { e.stopPropagation(); onEdit(template); }} />,
-          <Popconfirm
-            key="delete"
-            title="确定要删除该提示词模板吗？"
-            onConfirm={() => onDelete(template.id)}
-            okText="确定"
-            cancelText="取消"
-          >
-            <DeleteOutlined onClick={(e) => e.stopPropagation()} />
-          </Popconfirm>,
-        ]}
-      >
-        <div className={styles.cardContent}>
-          <div className={styles.cardMetaDesc}>{promptPreview}</div>
-          <div className={styles.cardContentFooter}>
-            <span className={styles.cardFooterChip}>{negativeLength > 0 ? '含负向约束' : '无负向约束'}</span>
-            <span className={styles.cardFooterChip}>点击查看全文</span>
-          </div>
-        </div>
-      </Card>
-    </Col>
+    <LibraryCard kind="prompt" name={template.name} className={`${styles.templateCard} ${styles[template.type]}`}
+      onOpen={() => onPreview(template)} onEdit={() => onEdit(template)}
+      onDelete={() => onDelete(template.id)} onCopy={() => handleCopyPrompt(template.positive_prompt, '正向提示词')}>
+      <span className={finish.wash} aria-hidden="true" />
+      <GlassPane />
+      <span className={styles.typeLabel}>
+        <span className={finish.tile} aria-hidden="true"><Icon /></span>
+        {TYPE_LABELS[template.type]}
+      </span>
+      <span className={styles.cardName} title={template.name}>{template.name}</span>
+      <span className={styles.excerpt}>{excerpt.slice(0, 180)}</span>
+      <span className={styles.stats}>
+        {prompt.length} 字
+        <span>{template.negative_prompt?.trim() ? '含反向' : '仅正向'}</span>
+      </span>
+    </LibraryCard>
   );
-}, (prev, next) => (
-  prev.template.id === next.template.id &&
-  prev.template.name === next.template.name &&
-  prev.template.type === next.template.type &&
-  prev.template.positive_prompt === next.template.positive_prompt &&
-  prev.template.negative_prompt === next.template.negative_prompt
-));
-
-TemplateCardItem.displayName = 'TemplateCardItem';
+});
 
 const PromptTemplates: React.FC = () => {
   const [templates, setTemplates] = useState<PromptTemplate[]>([]);
@@ -152,9 +104,111 @@ const PromptTemplates: React.FC = () => {
   const [fullscreenField, setFullscreenField] = useState<'positive' | 'negative' | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<PromptTemplate | null>(null);
 
+  // ==== AI 模板生成器 ====
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [draft, setDraft] = useState('');
+  const generation = React.useRef<AbortController | null>(null);
+  const preview = React.useRef<HTMLDivElement>(null);
+  const follow = React.useRef(true);
+  useEffect(() => () => generation.current?.abort(), []);
+  useEffect(() => {
+    if (follow.current && preview.current) preview.current.scrollTop = preview.current.scrollHeight;
+  }, [draft]);
+  const [aiProviders, setAiProviders] = useState<ApiProvider[]>([]);
+  const [aiPlatformId, setAiPlatformId] = useState<string | undefined>(() => localStorage.getItem('pt_ai_platform') || undefined);
+  const [aiTextModel, setAiTextModel] = useState<string | undefined>(() => localStorage.getItem('pt_ai_text_model') || undefined);
+  const [aiReference, setAiReference] = useState('');
+  const [aiResult, setAiResult] = useState<{ name: string; summary: string; positive_prompt: string; negative_prompt: string } | null>(null);
+  const [aiResultType, setAiResultType] = useState<PromptTemplate['type']>('image');
+  const aiPlatform = useMemo(() => aiProviders.find(p => p.id === aiPlatformId), [aiProviders, aiPlatformId]);
+  const aiTextModels = useMemo(() => {
+    if (!aiPlatform) return [];
+    const seen = new Set<string>(); const r: ProviderModel[] = [];
+    aiPlatform.models.forEach(m => { if ((m.category === 'text' || m.category === 'other') && !seen.has(m.id)) { seen.add(m.id); r.push(m); } });
+    return r;
+  }, [aiPlatform]);
+  const aiTextModelError = !aiPlatform ? '请先选择 API 平台' : !aiTextModel ? '请选择文本模型' : null;
+
+  useEffect(() => {
+    loadApiProviders().then(p => setAiProviders(p.filter(x => x.enabled !== false))).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!aiPlatformId || !aiPlatform?.models?.length) return;
+    const saved = localStorage.getItem(`pt_ai_txt_${aiPlatformId}`);
+    if (saved && aiPlatform.models.some(m => m.id === saved)) setAiTextModel(saved);
+    else setAiTextModel(undefined);
+  }, [aiPlatformId, aiPlatform]);
+  useEffect(() => {
+    if (aiPlatformId) localStorage.setItem('pt_ai_platform', aiPlatformId); else localStorage.removeItem('pt_ai_platform');
+  }, [aiPlatformId]);
+  useEffect(() => {
+    if (aiTextModel) localStorage.setItem('pt_ai_text_model', aiTextModel); else localStorage.removeItem('pt_ai_text_model');
+    if (aiPlatformId && aiTextModel) localStorage.setItem(`pt_ai_txt_${aiPlatformId}`, aiTextModel);
+  }, [aiTextModel, aiPlatformId]);
+
+  const handleAiGenerate = async () => {
+    if (!aiReference.trim()) { message.warning('请先输入参考提示词'); return; }
+    if (aiTextModelError) { message.warning(aiTextModelError); return; }
+    if (generation.current) return;
+    const controller = new AbortController();
+    generation.current = controller;
+    follow.current = true;
+    setDraft('');
+    setAiGenerating(true);
+    try {
+      const result = await aiService.generateTemplateFromReference(aiReference.trim(), aiPlatformId, aiTextModel, {
+        signal: controller.signal, onChunk: setDraft,
+      });
+      if (controller.signal.aborted) return;
+      setAiResult(result);
+      message.success('模板生成完成，可预览编辑后保存');
+    } catch (e: any) {
+      if (!controller.signal.aborted) message.error(e?.message || '模板生成失败，请检查模型配置');
+    } finally {
+      generation.current = null;
+      setDraft('');
+      setAiGenerating(false);
+    }
+  };
+
+  const handleAiImportFile = (file: File) => {
+    if (file.size > 2 * 1024 * 1024) { message.warning('文件不能超过 2MB'); return false; }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = (e.target?.result as string) || '';
+      setAiReference(prev => prev ? `${prev}\n\n${text}` : text);
+      message.success('已导入参考提示词');
+    };
+    reader.readAsText(file, 'utf-8');
+    return false;
+  };
+
+  const handleAiSaveToLibrary = async () => {
+    if (!aiResult) return;
+    if (!aiResult.positive_prompt.trim()) { message.warning('正向提示词为空，无法保存'); return; }
+    if (!aiResult.name.trim()) { message.warning('请填写模板名称'); return; }
+    const now = new Date();
+    const newTemplate: PromptTemplate = {
+      id: uuidv4(),
+      name: aiResult.name.trim(),
+      type: aiResultType,
+      positive_prompt: aiResult.positive_prompt.trim(),
+      negative_prompt: aiResult.negative_prompt.trim() || undefined,
+      summary: aiResult.summary.trim() || undefined,
+      created_at: now,
+      updated_at: now,
+    };
+    await savePromptTemplate(newTemplate);
+    setTemplates((prev) => [newTemplate, ...prev]);
+    message.success('模板已保存到提示词库');
+    setAiModalOpen(false);
+  };
+
   const [formData, setFormData] = useState({
     name: '',
     type: 'image' as PromptTemplate['type'],
+    summary: '',
     positive_prompt: '',
     negative_prompt: '',
   });
@@ -184,6 +238,7 @@ const PromptTemplates: React.FC = () => {
     setFormData({
       name: '',
       type: 'image',
+      summary: '',
       positive_prompt: '',
       negative_prompt: '',
     });
@@ -207,6 +262,7 @@ const PromptTemplates: React.FC = () => {
         ...editingTemplate,
         name: formData.name.trim(),
         type: formData.type,
+        summary: formData.summary.trim() || undefined,
         positive_prompt: formData.positive_prompt,
         negative_prompt: formData.negative_prompt.trim() || undefined,
         updated_at: now,
@@ -219,6 +275,7 @@ const PromptTemplates: React.FC = () => {
         id: uuidv4(),
         name: formData.name.trim(),
         type: formData.type,
+        summary: formData.summary.trim() || undefined,
         positive_prompt: formData.positive_prompt,
         negative_prompt: formData.negative_prompt.trim() || undefined,
         created_at: now,
@@ -233,7 +290,7 @@ const PromptTemplates: React.FC = () => {
     resetForm();
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = useCallback(async (id: string) => {
     try {
       await deletePromptTemplate(id);
       setTemplates((prev) => prev.filter((t) => t.id !== id));
@@ -241,20 +298,11 @@ const PromptTemplates: React.FC = () => {
     } catch {
       message.error('删除失败');
     }
-  };
+  }, []);
 
   const openCreateModal = () => {
     resetForm();
     setModalVisible(true);
-  };
-
-  const handleCopyPrompt = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      message.success(`${label}已复制到剪贴板`);
-    } catch {
-      message.error('复制失败');
-    }
   };
 
   const openEditModal = useCallback((template: PromptTemplate) => {
@@ -262,6 +310,7 @@ const PromptTemplates: React.FC = () => {
     setFormData({
       name: template.name,
       type: template.type,
+      summary: template.summary || '',
       positive_prompt: template.positive_prompt,
       negative_prompt: template.negative_prompt || '',
     });
@@ -271,56 +320,34 @@ const PromptTemplates: React.FC = () => {
   if (loading) {
     return (
       <div className={styles.loadingContainer}>
-        <Spin size="large" />
+        <ThinkingIndicator />
       </div>
     );
   }
 
   return (
-    <div className={styles.container}>
-      <div className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTitleRow}>
-            <h1>提示词库</h1>
-            <span className={styles.heroCount}>{templates.length}</span>
-          </div>
-          <p className={styles.heroSubtle}>统一管理图片、视频、导演与脚本模板</p>
-        </div>
-        <div className={styles.heroActions}>
-          <div className={styles.heroStat}>
-            <span>模板类型</span>
-            <strong>{typeCount}</strong>
-          </div>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-            新增模板
-          </Button>
-        </div>
-      </div>
-
+    <LibraryPage
+      title="提示词库" count={templates.length}
+      description="统一管理图片、视频、导演、故事板、角色与音色模板"
+      summary={<>模板类型<strong>{typeCount}</strong></>}
+      actions={<>
+        <Button icon={<RobotOutlined />} onClick={() => { setAiModalOpen(true); setAiResult(null); setAiResultType('image'); }}>AI生成模板</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>新增模板</Button>
+      </>}
+    >
       {templates.length === 0 ? (
-        <div className={styles.emptyPanel}>
-          <Empty
-            description="还没有任何提示词模板"
-            className={styles.empty}
-          >
-            <Button type="primary" onClick={openCreateModal}>
-              创建第一个模板
-            </Button>
-          </Empty>
-        </div>
+        <EmptyPanel kind="prompt" description="还没有任何提示词模板" action="创建第一个模板" onCreate={openCreateModal} />
       ) : (
-        <div className={styles.sectionPanel}>
-          <Row gutter={[24, 24]} className={styles.gridRow}>
-            {templates.map((template) => (
-              <TemplateCardItem
-                key={template.id}
-                template={template}
-                onEdit={openEditModal}
-                onDelete={handleDelete}
-                onPreview={setPreviewTemplate}
-              />
-            ))}
-          </Row>
+        <div className={styles.templateGrid}>
+          {templates.map((template) => (
+            <TemplateCardItem
+              key={template.id}
+              template={template}
+              onEdit={openEditModal}
+              onDelete={handleDelete}
+              onPreview={setPreviewTemplate}
+            />
+          ))}
         </div>
       )}
 
@@ -376,16 +403,19 @@ const PromptTemplates: React.FC = () => {
               <div className={styles.formGridField}>
                 <label>模板类型</label>
                 <Select
+                  label="模板类型"
                   value={formData.type}
                   onChange={(value) => setFormData({ ...formData, type: value })}
-                  options={[
-                    { label: '图片', value: 'image' },
-                    { label: '视频', value: 'video' },
-                    { label: '导演', value: 'director' },
-                    { label: '脚本', value: 'script' },
-                    { label: '故事板', value: 'storyboard' },
-                  ]}
+                  options={TEMPLATE_TYPE_OPTIONS}
                   style={{ width: '100%' }}
+                />
+              </div>
+              <div className={styles.formGridFieldFull}>
+                <label>模板用途（可选）</label>
+                <Input
+                  placeholder="一句话说明该模板的适用场景"
+                  value={formData.summary}
+                  onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
                 />
               </div>
             </div>
@@ -434,6 +464,153 @@ const PromptTemplates: React.FC = () => {
               />
             </div>
           </div>
+        </div>
+      </Modal>
+
+      {/* AI 模板生成器弹窗（80% 大窗） */}
+      <Modal
+        className={styles.aiGeneratorModal}
+        title={null}
+        open={aiModalOpen}
+        onCancel={() => { generation.current?.abort(); setAiModalOpen(false); }}
+        footer={
+          <div className={styles.aiGeneratorFooter}>
+            {aiGenerating && <Button onClick={() => generation.current?.abort()}>停止生成</Button>}
+            {aiResult && !aiGenerating && (
+              <Button icon={<SaveOutlined />} type="primary" onClick={handleAiSaveToLibrary} className={styles.aiSaveBtn}>
+                保存到提示词库
+              </Button>
+            )}
+            <Button icon={<SyncOutlined />} loading={aiGenerating} disabled={!aiReference.trim() || !!aiTextModelError} onClick={handleAiGenerate}>
+              {aiResult ? '重新生成' : '生成模板'}
+            </Button>
+          </div>
+        }
+        width="80vw"
+        centered
+        destroyOnHidden={false}
+        styles={{ body: { height: '78vh', overflow: 'hidden', padding: 0 } }}
+      >
+        <div className={styles.aiGeneratorHead}>
+          <div className={styles.aiGeneratorHeadIcon}><RobotOutlined /></div>
+          <div className={styles.aiGeneratorHeadText}>
+            <div className={styles.aiGeneratorHeadTitle}>AI 模板生成器</div>
+            <div className={styles.aiGeneratorHeadSub}>粘贴一段参考提示词，AI 提炼为可复用的提示词模板</div>
+          </div>
+        </div>
+        <div className={styles.aiGeneratorBody}>
+          <div className={styles.aiGeneratorSection}>
+            <div className={styles.aiGeneratorSectionTitle}>调用模型</div>
+            <div className={styles.aiGeneratorModelRow}>
+              <Select
+                label="API 平台"
+                className={styles.aiGeneratorSelect}
+                placeholder="选择 API 平台"
+                disabled={aiGenerating}
+                value={aiPlatformId}
+                onChange={setAiPlatformId}
+                options={aiProviders}
+              />
+              <Select
+                label="文本模型"
+                className={styles.aiGeneratorSelect}
+                placeholder="选择文本模型"
+                value={aiTextModel}
+                onChange={setAiTextModel}
+                disabled={!aiPlatform || aiGenerating}
+                options={aiTextModels}
+              />
+            </div>
+          </div>
+          <div className={styles.aiGeneratorSection} style={aiGenerating ? { display: "none" } : undefined}>
+            <div className={styles.aiGeneratorSectionTitle}>
+              参考提示词
+              <Button
+                size="small"
+                type="text"
+                icon={<UploadOutlined />}
+                onClick={() => document.getElementById('ai-ref-file')?.click()}
+              >
+                导入 .txt
+              </Button>
+              <input
+                id="ai-ref-file"
+                type="file"
+                accept=".txt,.md"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleAiImportFile(file);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+            <Input.TextArea
+              className={styles.aiGeneratorInput}
+              autoSize={{ minRows: 10, maxRows: 18 }}
+              showCount
+              maxLength={8000}
+              placeholder="粘贴你看到的优秀提示词（图片/视频/角色/脚本等均可）。AI 会将其重构为指令型可复用模板：保留全部规则条款，把可变内容抽象为占位符，并生成最终输出格式。"
+              value={aiReference}
+              onChange={e => setAiReference(e.target.value)}
+            />
+          </div>
+          {aiGenerating && (
+            <div className={styles.aiResultSection}>
+              <div className={styles.aiGeneratorSectionTitle}>
+                <Spin size="small" /> {draft ? `正在生成 · ${draft.length} 字符` : '等待模型返回模板…'}
+              </div>
+              <div className={styles.aiGeneratingState} ref={preview} onScroll={event => {
+                const el = event.currentTarget;
+                follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+              }}>{draft}</div>
+            </div>
+          )}
+          {aiResult && !aiGenerating && (
+            <div className={styles.aiResultSection}>
+              <div className={styles.aiResultInfoTip}>
+                <RobotOutlined /> 指令型模板：包含角色声明、规则条款、用户输入占位符与最终输出格式，套用时填入占位符内容即可按模板规则生成成品提示词
+              </div>
+              <label className={styles.aiResultFieldLabel}>模板名称</label>
+              <Input
+                className={styles.aiGeneratorInput}
+                value={aiResult.name}
+                onChange={e => setAiResult({ ...aiResult, name: e.target.value })}
+                placeholder="模板名称"
+              />
+              <label className={styles.aiResultFieldLabel}>模板用途</label>
+              <Input
+                className={styles.aiGeneratorInput}
+                value={aiResult.summary}
+                onChange={e => setAiResult({ ...aiResult, summary: e.target.value })}
+                placeholder="一句话说明该模板的适用场景"
+              />
+              <label className={styles.aiResultFieldLabel}>模板类型</label>
+              <Select
+                label="生成结果类型"
+                className={styles.aiGeneratorSelect}
+                value={aiResultType}
+                onChange={v => setAiResultType(v)}
+                options={TEMPLATE_TYPE_OPTIONS}
+              />
+              <label className={styles.aiResultFieldLabel}>指令模板（正向）</label>
+              <Input.TextArea
+                className={styles.aiGeneratorInput}
+                autoSize={{ minRows: 10, maxRows: 22 }}
+                value={aiResult.positive_prompt}
+                onChange={e => setAiResult({ ...aiResult, positive_prompt: e.target.value })}
+                placeholder="完整的指令型模板文本"
+              />
+              <label className={styles.aiResultFieldLabel}>负向提示词（可选）</label>
+              <Input.TextArea
+                className={styles.aiGeneratorInput}
+                autoSize={{ minRows: 3, maxRows: 10 }}
+                value={aiResult.negative_prompt}
+                onChange={e => setAiResult({ ...aiResult, negative_prompt: e.target.value })}
+                placeholder="汇总禁止类条款"
+              />
+            </div>
+          )}
         </div>
       </Modal>
 
@@ -512,7 +689,7 @@ const PromptTemplates: React.FC = () => {
           </div>
         )}
       </Modal>
-    </div>
+    </LibraryPage>
   );
 };
 

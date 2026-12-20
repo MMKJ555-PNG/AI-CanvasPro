@@ -5,13 +5,32 @@
 
 import { initDatabase, MediaRecord } from './database';
 
-// 内存缓存，避免重复读取数据库
-const mediaCache = new Map<string, { base64: string; mimeType: string }>();
+// Limit retained base64 text across projects. Evicting an entry never deletes its IndexedDB record.
+const MAX_CACHE_CHARS = 32 * 1024 * 1024;
+const mediaCache = new Map<string, string>();
+let cachedChars = 0;
+
+function evictMedia(id: string) {
+  cachedChars -= mediaCache.get(id)?.length ?? 0;
+  mediaCache.delete(id);
+}
+
+function cacheMedia(id: string, data: string) {
+  evictMedia(id);
+  if (!data || data.length > MAX_CACHE_CHARS) return;
+  while (cachedChars + data.length > MAX_CACHE_CHARS) {
+    const oldest = mediaCache.keys().next();
+    if (oldest.done) break;
+    evictMedia(oldest.value);
+  }
+  mediaCache.set(id, data);
+  cachedChars += data.length;
+}
 
 /**
  * 生成媒体ID
  */
-export type MediaType = 'character' | 'style';
+export type MediaType = 'character' | 'style' | 'scene';
 
 export function generateMediaId(type: MediaType, ownerId: string): string {
   return `${type}_${ownerId}`;
@@ -29,8 +48,8 @@ function extractMimeType(base64: string): string {
  * 估算 Base64 字符串的原始大小（字节）
  */
 function estimateBase64Size(base64: string): number {
-  const base64Data = base64.split(',')[1] || base64;
-  return Math.round(base64Data.length * 0.75);
+  const start = base64.indexOf(',') + 1;
+  return Math.round((base64.length - start) * 0.75);
 }
 
 /**
@@ -128,7 +147,7 @@ export async function saveMedia(
   await database.put('media', mediaRecord);
   
   // 更新缓存
-  mediaCache.set(mediaId, { base64, mimeType });
+  cacheMedia(mediaId, base64);
   
   console.log(`[MediaService] 保存媒体成功: ${mediaId}, 大小: ${Math.round(size / 1024)}KB`);
   
@@ -148,8 +167,11 @@ export async function getMedia(
   const mediaId = generateMediaId(type, ownerId);
   
   // 优先从缓存获取
-  if (mediaCache.has(mediaId)) {
-    return mediaCache.get(mediaId)!.base64;
+  const cached = mediaCache.get(mediaId);
+  if (cached) {
+    mediaCache.delete(mediaId);
+    mediaCache.set(mediaId, cached);
+    return cached;
   }
   
   // 从数据库获取
@@ -158,7 +180,7 @@ export async function getMedia(
   
   if (mediaRecord) {
     // 更新缓存
-    mediaCache.set(mediaId, { base64: mediaRecord.base64, mimeType: mediaRecord.mimeType });
+    cacheMedia(mediaId, mediaRecord.base64);
     return mediaRecord.base64;
   }
   
@@ -188,7 +210,7 @@ export async function deleteMedia(
   const mediaId = generateMediaId(type, ownerId);
   
   await database.delete('media', mediaId);
-  mediaCache.delete(mediaId);
+  evictMedia(mediaId);
   
   console.log(`[MediaService] 删除媒体: ${mediaId}`);
 }
@@ -207,35 +229,7 @@ export async function hasMedia(
   }
   
   const database = await initDatabase();
-  const mediaRecord = await database.get('media', mediaId);
-  return !!mediaRecord;
-}
-
-/**
- * 预加载多个媒体到缓存
- * @param items 要预加载的媒体列表
- */
-export async function preloadMedia(
-  items: Array<{ type: MediaType; ownerId: string }>
-): Promise<void> {
-  const database = await initDatabase();
-  
-  const loadPromises = items.map(async ({ type, ownerId }) => {
-    const mediaId = generateMediaId(type, ownerId);
-    
-    // 跳过已缓存的
-    if (mediaCache.has(mediaId)) {
-      return;
-    }
-    
-    const mediaRecord = await database.get('media', mediaId);
-    if (mediaRecord) {
-      mediaCache.set(mediaId, { base64: mediaRecord.base64, mimeType: mediaRecord.mimeType });
-    }
-  });
-  
-  await Promise.all(loadPromises);
-  console.log(`[MediaService] 预加载完成: ${items.length} 个媒体`);
+  return (await database.getKey('media', mediaId)) !== undefined;
 }
 
 /**
@@ -243,6 +237,7 @@ export async function preloadMedia(
  */
 export function clearMediaCache(): void {
   mediaCache.clear();
+  cachedChars = 0;
   console.log('[MediaService] 缓存已清除');
 }
 
@@ -251,7 +246,7 @@ export function clearMediaCache(): void {
  */
 export function getMediaCacheStats(): { count: number; estimatedSize: number } {
   let totalSize = 0;
-  mediaCache.forEach(({ base64 }) => {
+  mediaCache.forEach(base64 => {
     totalSize += estimateBase64Size(base64);
   });
   return {
@@ -274,7 +269,7 @@ export async function migrateOldMediaData(): Promise<{ characters: number; style
   for (const char of characters) {
     if (char.referenceImage && !char.referenceImage.startsWith('blob:')) {
       const mediaId = generateMediaId('character', char.id);
-      const existingMedia = await database.get('media', mediaId);
+      const existingMedia = await database.getKey('media', mediaId);
       
       if (!existingMedia) {
         try {
@@ -292,7 +287,7 @@ export async function migrateOldMediaData(): Promise<{ characters: number; style
   for (const style of styles) {
     if (style.referenceImage && !style.referenceImage.startsWith('blob:')) {
       const mediaId = generateMediaId('style', style.id);
-      const existingMedia = await database.get('media', mediaId);
+      const existingMedia = await database.getKey('media', mediaId);
       
       if (!existingMedia) {
         try {

@@ -1,0 +1,325 @@
+.rail {
+  flex: 0 0 auto;
+  width: 156px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+
+.title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--fg-secondary);
+  padding: 0 2px;
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 2px;
+  /* 任务卡很多时也不需要那条竖滚动条：隐藏滚动条，滚轮/触控板/键盘滚动照常 */
+  scrollbar-width: none;          /* Firefox / 新版 Chromium */
+  -ms-overflow-style: none;       /* 旧版引擎兜底 */
+  overscroll-behavior: contain;   /* 滚到头不把滚动传给外层预览区 */
+}
+.list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  color: var(--fg-secondary);
+  font-size: 11px;
+}
+
+.card {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge), var(--depth-2);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.card:hover { transform: translateY(-1px); border-color: var(--accent-line); }
+.cardActive {
+  border-color: var(--accent-line) !important;
+  background: var(--glass-surface);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+
+.thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fill-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.thumb img,
+.thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.state { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--fg-secondary); }
+.stateError { color: var(--danger); font-size: 16px; }
+
+/* 并发任务：阶段标签 + 底部进度条 */
+.stage {
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  max-width: calc(100% - 10px);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--fg-secondary);
+  background: var(--media-glass);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.miniBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.miniBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--glass-surface);
+  transition: width 0.45s var(--ease, ease);
+}
+.playBadge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg);
+  font-size: 18px;
+  text-shadow: var(--media-text-shadow);
+  background: var(--fill-tertiary);
+  pointer-events: none;
+}
+
+.meta { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 2px 1px; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-tint-strong);
+  border: 1px solid var(--accent-line);
+}
+.tagVideo { color: var(--danger); background: var(--danger-tint); border-color: var(--danger-line); }
+.time { font-size: 9.5px; color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
+
+:root[data-theme='light'] .rail { border-left-color: var(--line); }
+:root[data-theme='light'] .title { color: var(--fg-secondary); }
+:root[data-theme='light'] .empty { border-color: var(--line); color: var(--fg-secondary); }
+:root[data-theme='light'] .card {
+  background: var(--glass-surface);
+  border-color: var(--line);
+  box-shadow: var(--depth-1);
+}
+:root[data-theme='light'] .cardActive {
+  background: var(--glass-surface);
+  border-color: var(--accent-line) !important;
+  box-shadow: var(--depth-2);
+}
+:root[data-theme='light'] .time { color: var(--fg-secondary); }
+
+/* 卡右上角的豆包账号选择器 */
+.card { position: relative; }
+
+.accountPicker {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  max-width: 104px;
+}
+
+.accountSelect {
+  width: 104px;
+}
+
+.accountSelect :global(.ant-select-selector) {
+  height: 20px !important;
+  padding: 0 6px !important;
+  border-radius: 8px !important;
+  background: var(--media-glass) !important;
+  border: 1px solid var(--line-strong) !important;
+}
+
+.accountSelect :global(.ant-select-selection-item) {
+  height: 20px !important;
+  line-height: 18px !important;
+  font-size: 10.5px !important;
+  color: var(--fg) !important;
+}
+
+.accountSelect :global(.ant-select-arrow) {
+  font-size: 9px;
+  color: var(--fg-secondary);
+}
+
+/* 顶部：当前分镜账号选择器（没有任务卡也能改） */
+.sceneAccount {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: var(--fill-secondary);
+  border: 1px solid var(--line);
+}
+
+.sceneAccountIcon {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.sceneAccountSelect {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sceneAccountSelect :global(.ant-select-selector) {
+  height: 22px !important;
+  padding: 0 4px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.sceneAccountSelect :global(.ant-select-selection-item) {
+  height: 22px !important;
+  line-height: 20px !important;
+  font-size: 11px !important;
+  color: var(--fg) !important;
+}
+
+.sceneAccountEmpty {
+  flex: 1 1 auto;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 10.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.accountEmptyBadge {
+  padding: 1px 6px;
+  border-radius: 8px;
+  border: 1px dashed var(--accent-line);
+  background: var(--media-glass);
+  color: var(--accent);
+  font-size: 10px;
+  cursor: pointer;
+  line-height: 16px;
+}
+
+/* 跨分镜运行中任务的角标 */
+.sceneBadge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 3;
+  max-width: 92px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--media-glass);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.empty {
+  background: var(--glass-panel);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--depth-inset);
+}
+.card {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.cardActive {
+  border-color: var(--accent-line) !important;
+  background: var(--accent-tint-strong);
+  box-shadow: var(--glass-edge), var(--glass-inner), var(--depth-2);
+}
+.thumb {
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--depth-inset);
+}
+.stage {
+  background: var(--media-glass);
+  border: 1px solid var(--media-border);
+  color: var(--media-fg-muted);
+}
+.miniBar i { background: var(--progress-ink); }
+.tag {
+  background: var(--media-glass);
+  border: 1px solid var(--media-border);
+  color: var(--media-fg-muted);
+}
+.tagVideo { color: var(--danger); background: var(--danger-tint); border-color: var(--danger-line); }
+.playBadge { color: var(--media-fg); }
+
+:root[data-theme='light'] .accountSelect :global(.ant-select-selector) { background: var(--bg-elevated) !important; }
+:root[data-theme='light'] .accountEmptyBadge,
+:root[data-theme='light'] .sceneBadge { color: var(--media-fg); border-color: var(--media-border); }
+.cardActive .time, .cardActive .tag { color: var(--selected-ink); }
+.cardActive .tag { background: var(--panel); border-color: var(--line); }

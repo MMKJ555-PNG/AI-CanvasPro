@@ -9,15 +9,15 @@
   justify-content: space-between;
   align-items: center;
   padding: 18px 16px;
-  border-bottom: 1px solid var(--panel-border);
-  background: var(--body-bg);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-base);
 }
 
 .header h3 {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
-  color: var(--body-color);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
   letter-spacing: 0.5px;
 }
 
@@ -36,11 +36,11 @@
   flex-direction: column;
   padding: 14px;
   margin-bottom: 14px;
-  background: var(--panel-bg-gradient);
-  border-radius: 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-md);
   cursor: pointer;
-  transition: all 0.3s ease;
-  border: 2px solid var(--panel-border);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  border: 2px solid var(--line);
   position: relative;
   overflow: hidden;
 }
@@ -52,20 +52,20 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background: #3a7bd5;
+  background: var(--accent);
   opacity: 0;
   transition: opacity 0.3s;
-  color: #ffffff !important;
+  color: var(--fg) !important;
 }
 
 .sceneItem:hover {
-  background: var(--input-bg);
-  border-color: #3a7bd5;
+  background: var(--surface-inset);
+  border-color: var(--accent);
 }
 
 .sceneItem.active {
-  border-color: #3a7bd5;
-  background: var(--input-bg);
+  border-color: var(--accent);
+  background: var(--surface-inset);
 }
 
 .sceneItem.active::before {
@@ -85,30 +85,30 @@
   align-items: center;
   gap: 8px;
   font-size: 16px;
-  font-weight: 700;
-  color: var(--body-color);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
 }
 
 .dragHandle {
   cursor: grab;
-  color: rgba(58, 123, 213, 0.5);
+  color: var(--accent-line);
   transition: color 0.3s;
 }
 
 .sceneItem:hover .dragHandle {
-  color: #00d2ff;
+  color: var(--accent);
 }
 
 .sceneTag {
-  background: #a855f7 !important;
-  border-color: #a855f7 !important;
-  color: #ffffff !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--fg) !important;
   font-size: 12px !important;
-  font-weight: 600 !important;
+  font-weight: var(--fw-medium)!important;
   padding: 2px 12px !important;
   height: 26px !important;
   line-height: 22px !important;
-  border-radius: 6px !important;
+  border-radius: var(--r-xs) !important;
 }
 
 /* 参考选择行 */
@@ -120,14 +120,14 @@
 }
 
 .checkbox {
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
 }
 
 .refLabel {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
   padding: 2px 6px;
-  background: var(--input-bg);
+  background: var(--surface-inset);
   border-radius: 4px;
 }
 
@@ -137,8 +137,8 @@
 }
 
 .refSelect :global(.ant-select-selector) {
-  background: var(--input-bg) !important;
-  border-color: var(--item-border-color) !important;
+  background: var(--surface-inset)!important;
+  border-color: var(--line-strong) !important;
   font-size: 12px !important;
 }
 
@@ -146,10 +146,10 @@
 .thumbnailArea {
   width: 100%;
   aspect-ratio: 16/9;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   overflow: hidden;
-  background: var(--modal-footer-bg);
-  border: 1px solid var(--panel-border);
+  background: transparent;
+  border: 1px solid var(--line);
   margin-bottom: 10px;
   position: relative;
 }
@@ -183,7 +183,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   font-size: 32px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--fg);
   pointer-events: none;
 }
 
@@ -195,7 +195,7 @@
   justify-content: center;
   font-size: 14px;
   font-weight: 500;
-  color: #3a7bd5;
+  color: var(--accent);
   text-align: center;
 }
 
@@ -215,22 +215,22 @@
 .refStatus {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
 }
 
 .genStatus {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--fg-secondary);
 }
 
 .genRefBtn {
   width: 100%;
   font-size: 14px !important;
-  font-weight: 600 !important;
+  font-weight: var(--fw-medium)!important;
   padding: 8px 16px !important;
   height: auto !important;
-  border-radius: 8px !important;
+  border-radius: var(--r-sm) !important;
 }
 
 /* 删除按钮 */
@@ -239,7 +239,7 @@
   top: 8px;
   right: 8px;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease);
 }
 
 .sceneItem:hover .deleteBtn {
@@ -247,6 +247,51 @@
 }
 
 .deleteBtn:hover {
-  color: #ff4d4f !important;
+  color: var(--danger) !important;
   transform: scale(1.1);
 }
+
+/* ---------- 统一液态玻璃层（最终） ---------- */
+.header { background: transparent; border-bottom: 1px solid var(--line); }
+.sceneItem {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.sceneItem:hover {
+  background: var(--glass-surface);
+  border-color: var(--line-strong);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.sceneItem.active .sceneTitle { color: var(--selected-ink); }
+.sceneItem.active::before { display: none; }
+.sceneItem::before { background: var(--accent); }
+.sceneTag {
+  background: var(--accent-tint-strong) !important;
+  border-color: var(--accent-line) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--glass-edge);
+}
+.thumbnailArea {
+  background: var(--glass-panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--depth-inset);
+}
+.placeholder { color: var(--fg-tertiary); }
+.refSelect :global(.ant-select-selector) {
+  background: var(--glass-panel) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-md) !important;
+  box-shadow: var(--depth-inset) !important;
+}
+.genRefBtn {
+  background: var(--glass-surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-edge), var(--depth-1);
+}
+.genRefBtn:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--glass-edge), var(--depth-2);
+}
+.deleteBtn:hover { background: var(--danger-tint); color: var(--danger); }
